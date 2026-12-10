@@ -3,8 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, Check, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
-import type { EventInfo } from "@/lib/event-data";
+import { formatFee, type EventInfo } from "@/lib/event-data";
+import type { EventKey } from "@/lib/registration-schema";
 import { Button } from "@/components/ui/button";
+import { PubgMatchPlan } from "@/components/pubg-match-plan";
 
 export function EventCard({ event, index = 0 }: { event: EventInfo; index?: number }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -25,10 +27,11 @@ export function EventCard({ event, index = 0 }: { event: EventInfo; index?: numb
         </div>
         <div className="flex flex-1 flex-col px-2 pb-2 pt-5">
           <p className="font-brush text-lg text-primary">{event.tagline}</p>
-          <p className="mt-2 flex-1 leading-relaxed text-muted-foreground">{event.description}</p>
+          <p className="mt-2 font-display text-xl font-black uppercase italic">{formatFee(event.fee)}</p>
+          <p className="mt-3 flex-1 leading-relaxed text-muted-foreground">{event.description}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>Learn more</Button>
-            <Button asChild variant="hero"><Link to="/register" search={{ event: event.key }}>Register <ArrowRight /></Link></Button>
+            <Button asChild variant="hero"><Link to="/register" search={{ event: event.key as EventKey }}>Register <ArrowRight /></Link></Button>
           </div>
         </div>
       </motion.article>
@@ -51,11 +54,14 @@ export function EventCard({ event, index = 0 }: { event: EventInfo; index?: numb
               <h3 id={`event-${event.key}`} className="mt-2 font-display text-5xl font-black italic md:text-7xl">{event.title}</h3>
               <p className="mt-2 font-brush text-xl text-primary">{event.tagline}</p>
               <p className="mt-6 text-lg leading-relaxed">{event.description}</p>
+              <p className="mt-5 inline-flex bg-primary px-4 py-2 font-display text-lg font-black uppercase italic text-primary-foreground">{formatFee(event.fee)}</p>
               <div className="mt-7 space-y-3">
-                {event.highlights.map((highlight) => <p key={highlight} className="flex items-center gap-3 font-semibold"><Check className="size-5 text-primary" />{highlight}</p>)}
+                {event.highlights.map((highlight) => <p key={highlight} className="flex items-center gap-3 font-semibold"><Check className="size-5 shrink-0 text-primary" />{highlight}</p>)}
               </div>
-              <p className="mt-7 flex items-start gap-2 border-t border-paper-foreground/20 pt-5 text-sm opacity-75"><CalendarDays className="mt-0.5 size-4 shrink-0" /> Poush 09 & 10. Exact session timings and event rules will be announced by the organizers.</p>
-              <Button asChild variant="ink" size="xl" className="mt-7 w-full"><Link to="/register" search={{ event: event.key }}>Register for {event.title} <ArrowRight /></Link></Button>
+              {event.options && <div className="mt-5 flex flex-wrap gap-2">{event.options.map((option) => <span key={option.value} className="border border-paper-foreground/30 px-3 py-1 font-display font-bold uppercase">{option.label}</span>)}</div>}
+              {event.matchMaps && <PubgMatchPlan compact />}
+              <p className="mt-7 flex items-start gap-2 border-t border-paper-foreground/20 pt-5 text-sm opacity-75"><CalendarDays className="mt-0.5 size-4 shrink-0" /> Poush 09–12. Exact session timings and event rules will be announced by the organizers.</p>
+              <Button asChild variant="ink" size="xl" className="mt-7 w-full"><Link to="/register" search={{ event: event.key as EventKey }}>Register for {event.title} <ArrowRight /></Link></Button>
             </motion.div>
           </motion.div>
         )}

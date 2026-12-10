@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({ meta: [
-    { title: "Contact IT Club of Orbit | TECHFEST 2083" },
-    { name: "description", content: "Contact TECHFEST 2083 through itcluboforbit2063@gmail.com or @itclubof_orbit on Instagram." },
-    { property: "og:title", content: "Contact TECHFEST 2083" },
+    { title: "Contact IT Club of Orbit | IT JATRAA" },
+    { name: "description", content: "Contact IT JATRAA through itcluboforbit2063@gmail.com or @itclubof_orbit on Instagram." },
+    { property: "og:title", content: "Contact IT JATRAA" },
     { property: "og:description", content: "Questions about the showdown? Talk to IT Club of Orbit." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
   ] }),

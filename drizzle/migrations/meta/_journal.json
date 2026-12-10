@@ -8,6 +8,20 @@
       "when": 1796787981508,
       "tag": "0000_create_techfest_registration_and_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796911660376,
+      "tag": "0001_expand_it_jatraa_events_and_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796911779042,
+      "tag": "0002_add_it_jatraa_activity_formats",
+      "breakpoints": true
     }
   ]
 }

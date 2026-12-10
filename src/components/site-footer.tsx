@@ -6,8 +6,8 @@ export function SiteFooter() {
     <footer className="border-t bg-navy-deep">
       <div className="section-shell grid gap-10 py-12 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
-          <p className="font-display text-3xl font-black italic">TECHFEST <span className="text-primary">2083</span></p>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">Jointly presented by Om Shanti Academy & Orbit School. Organized with IT Club of Orbit.</p>
+          <p className="font-display text-3xl font-black italic">IT JATRAA <span className="text-primary">2083</span></p>
+          <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">Jointly presented by Orbit School & IT Club of Orbit. Organized with IT Club of Orbit.</p>
         </div>
         <div>
           <p className="eyebrow">Explore</p>
@@ -25,7 +25,7 @@ export function SiteFooter() {
           </div>
         </div>
       </div>
-      <div className="border-t py-5 text-center font-display text-xs uppercase tracking-[0.2em] text-muted-foreground">Three events. Two days. One epic showdown.</div>
+      <div className="border-t py-5 text-center font-display text-xs uppercase tracking-[0.2em] text-muted-foreground">Five arenas. Four days. One epic showdown.</div>
     </footer>
   );
 }

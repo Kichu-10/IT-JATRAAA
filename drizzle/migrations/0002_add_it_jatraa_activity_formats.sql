@@ -1,0 +1,2 @@
+ALTER TABLE public.registrations DROP CONSTRAINT registrations_event_option_check;
+ALTER TABLE public.registrations ADD CONSTRAINT registrations_event_option_check CHECK (event_option IS NULL OR event_option IN ('freefire_br', 'freefire_cs', 'pubg', 'efootball', 'robo_battle', 'robo_race'));

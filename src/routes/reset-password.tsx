@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [
-    { title: "Reset Admin Password | TECHFEST 2083" },
-    { name: "description", content: "Set a new password for your TECHFEST 2083 admin account." },
-    { property: "og:title", content: "Reset TECHFEST Admin Password" },
+    { title: "Reset Admin Password | IT JATRAA" },
+    { name: "description", content: "Set a new password for your IT JATRAA admin account." },
+    { property: "og:title", content: "Reset IT JATRAA Admin Password" },
     { property: "og:description", content: "Secure admin account password recovery." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
     { name: "robots", content: "noindex" },

@@ -19,11 +19,11 @@ export function SiteHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b bg-background/95">
       <div className="section-shell flex h-20 items-center justify-between gap-5">
-        <Link to="/" className="group flex items-center gap-2" aria-label="TECHFEST 2083 home">
+        <Link to="/" className="group flex items-center gap-2" aria-label="IT JATRAA home">
           <span className="flex size-9 rotate-[-5deg] items-center justify-center bg-primary text-primary-foreground transition-transform group-hover:rotate-3">
             <Zap className="size-5" fill="currentColor" />
           </span>
-          <span className="font-display text-2xl font-black italic tracking-tight">TECHFEST <span className="text-primary">2083</span></span>
+          <span className="font-display text-2xl font-black italic tracking-tight">IT JATRAA <span className="text-primary">2083</span></span>
         </Link>
 
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">

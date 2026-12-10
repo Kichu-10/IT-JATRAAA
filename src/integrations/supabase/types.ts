@@ -39,6 +39,7 @@ export type Database = {
           created_at: string
           email: string
           event: string
+          event_option: string | null
           experience: string | null
           full_name: string
           grade: string
@@ -47,6 +48,7 @@ export type Database = {
           participation_type: string
           phone: string
           registration_code: string
+          registration_fee: number
           school: string
           status: string
           team_leader_email: string | null
@@ -63,6 +65,7 @@ export type Database = {
           created_at?: string
           email: string
           event: string
+          event_option?: string | null
           experience?: string | null
           full_name: string
           grade: string
@@ -71,6 +74,7 @@ export type Database = {
           participation_type: string
           phone: string
           registration_code?: string
+          registration_fee?: number
           school: string
           status?: string
           team_leader_email?: string | null
@@ -86,6 +90,7 @@ export type Database = {
           created_at?: string
           email?: string
           event?: string
+          event_option?: string | null
           experience?: string | null
           full_name?: string
           grade?: string
@@ -94,6 +99,7 @@ export type Database = {
           participation_type?: string
           phone?: string
           registration_code?: string
+          registration_fee?: number
           school?: string
           status?: string
           team_leader_email?: string | null

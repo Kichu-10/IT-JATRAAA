@@ -22,7 +22,7 @@ const validParticipant = {
   motivation: "",
 };
 
-describe("TECHFEST registration rules", () => {
+describe("IT JATRAA registration rules", () => {
   it("accepts an individual registration and normalizes email casing", () => {
     const result = registrationSchema.parse(validParticipant);
     expect(result.email).toBe("aarav@example.com");

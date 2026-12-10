@@ -30,7 +30,7 @@ function NotFoundComponent() {
 }
 
 function ButtonLinkHome() {
-  return <Link to="/" className="mt-7 inline-flex bg-navy-deep px-6 py-3 font-display font-black uppercase italic text-foreground">Back to TECHFEST</Link>;
+  return <Link to="/" className="mt-7 inline-flex bg-navy-deep px-6 py-3 font-display font-black uppercase italic text-foreground">Back to IT JATRAA</Link>;
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -57,11 +57,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "TECHFEST 2083 | Om Shanti Academy & Orbit School" },
-      { name: "description", content: "Register for HACKATHON, ESPORTS, and ROBO BATTLE at TECHFEST 2083 on Poush 09 and 10." },
+      { title: "IT JATRAA | Orbit School & IT Club of Orbit" },
+      { name: "description", content: "Register for HACKATHON, ESPORTS, and ROBO BATTLE at IT JATRAA on Poush 09–12." },
       { name: "author", content: "IT Club of Orbit" },
-      { property: "og:title", content: "TECHFEST 2083" },
-      { property: "og:description", content: "3 events. 2 days. 1 epic showdown." },
+      { property: "og:title", content: "IT JATRAA" },
+      { property: "og:description", content: "5 arenas. 4 days. 1 epic showdown." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
