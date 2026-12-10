@@ -18,7 +18,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         hero: "bg-primary font-display text-base font-black uppercase italic tracking-wider text-primary-foreground shadow-orange transition-all hover:-translate-y-0.5 hover:bg-primary/90",
         paper: "bg-paper font-display text-base font-black uppercase italic tracking-wider text-paper-foreground hover:bg-paper/90",
-        ink: "bg-navy-deep font-display text-base font-black uppercase italic tracking-wider text-foreground hover:bg-navy-soft",
+        ink: "bg-navy-deep font-display text-base font-black uppercase italic tracking-wider text-paper hover:bg-navy-soft",
         google: "border border-google-border bg-google-background font-sans text-sm font-medium normal-case not-italic tracking-normal text-google-foreground hover:bg-google-background/90",
       },
       size: {

@@ -1,16 +1,29 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { adminFiltersSchema, type AdminRegistration } from "@/lib/registrations.functions";
-import { eventKeys, registrationStatuses, type EventKey } from "@/lib/registration-schema";
+import {
+  adminFiltersSchema,
+  getStoredPaymentProof,
+  listStoredRegistrations,
+  updateStoredPaymentStatus,
+  updateStoredRegistrationStatus,
+  updateStoredPaymentStatusSchema,
+  updateStoredRegistrationStatusSchema,
+  type AdminRegistration,
+} from "@/lib/registrations.functions";
+import { eventKeys, type EventKey } from "@/lib/registration-schema";
+import { requireAppDatabase } from "@/lib/cloudflare-env";
+import { readSiteContent } from "@/lib/site-content-database";
 
-type AuthContext = {
-  supabase: any;
+export type AuthContext = {
+  supabase: SupabaseClient<Database>;
   userId: string;
 };
 
-async function assertAdmin(context: AuthContext) {
+export async function assertAdmin(context: AuthContext) {
   const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin",
@@ -22,47 +35,69 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context as AuthContext);
-    const [{ data: registrations, error }, { data: settings, error: settingsError }] =
-      await Promise.all([
-        context.supabase.from("registrations").select("*").order("created_at", { ascending: false }),
-        context.supabase.from("event_settings").select("event, is_open").order("event"),
-      ]);
-
-    if (error || settingsError) throw new Error("Dashboard data could not be loaded.");
+    const database = await requireAppDatabase();
+    const [{ content, updatedAt }, registrations, { results: settingRows }] = await Promise.all([
+      readSiteContent(database),
+      listStoredRegistrations(database),
+      database.prepare("SELECT event, is_open FROM event_settings ORDER BY event").all<{
+        event: EventKey;
+        is_open: number;
+      }>(),
+    ]);
     return {
-      registrations: (registrations ?? []) as AdminRegistration[],
-      settings: (settings ?? []) as { event: EventKey; is_open: boolean }[],
+      registrations: registrations as AdminRegistration[],
+      settings: settingRows.map((setting) => ({
+        event: setting.event,
+        is_open: setting.is_open === 1,
+      })),
+      siteContent: content,
+      siteContentUpdatedAt: updatedAt,
     };
   });
 
 export const updateRegistrationStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    z.object({
-      id: z.string().uuid(),
-      status: z.enum(registrationStatuses),
-    }),
-  )
+  .validator((input: unknown) => updateStoredRegistrationStatusSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as AuthContext);
-    const { error } = await context.supabase
-      .from("registrations")
-      .update({ status: data.status, updated_at: new Date().toISOString() })
-      .eq("id", data.id);
-    if (error) throw new Error("Registration status could not be updated.");
+    await updateStoredRegistrationStatus(await requireAppDatabase(), data.id, data.status);
     return { success: true };
+  });
+
+export const updateRegistrationPaymentStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => updateStoredPaymentStatusSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    await updateStoredPaymentStatus(await requireAppDatabase(), data.id, data.status);
+    return { success: true };
+  });
+
+export const getRegistrationPaymentProof = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    return { dataUrl: await getStoredPaymentProof(await requireAppDatabase(), data.id) };
   });
 
 export const updateEventAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ event: z.enum(eventKeys), isOpen: z.boolean() }))
+  .validator((input: unknown) =>
+    z.object({ event: z.enum(eventKeys), isOpen: z.boolean() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context as AuthContext);
-    const { error } = await context.supabase
-      .from("event_settings")
-      .update({ is_open: data.isOpen, updated_at: new Date().toISOString() })
-      .eq("event", data.event);
-    if (error) throw new Error("Event availability could not be updated.");
+    const database = await requireAppDatabase();
+    const setting = await database
+      .prepare("SELECT event FROM event_settings WHERE event = ? LIMIT 1")
+      .bind(data.event)
+      .first<{ event: EventKey }>();
+    if (!setting) throw new Error("Event availability could not be updated.");
+    await database
+      .prepare("UPDATE event_settings SET is_open = ?, updated_at = ? WHERE event = ?")
+      .bind(data.isOpen ? 1 : 0, new Date().toISOString(), data.event)
+      .run();
     return { success: true };
   });
 
@@ -77,7 +112,13 @@ export function filterRegistrations(
     if (parsed.date && !registration.created_at.startsWith(parsed.date)) return false;
     if (
       search &&
-      ![registration.full_name, registration.email, registration.registration_code, registration.school, registration.team_name ?? ""]
+      ![
+        registration.full_name,
+        registration.email,
+        registration.registration_code,
+        registration.school,
+        registration.team_name ?? "",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(search)

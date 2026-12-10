@@ -2,13 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowRight, Bot, CalendarDays, Code2, Gamepad2, Instagram, Mail, Mountain, Trophy, Users, Zap } from "lucide-react";
 
-import organizerLogos from "@/assets/orbit-it-club-logos.png.asset.json";
 import { EventPosterVisual } from "@/components/event-poster-visual";
+import { ItJatraLogo } from "@/components/it-jatra-logo";
 import { Button } from "@/components/ui/button";
 import { EventCard } from "@/components/event-card";
 import { Reveal } from "@/components/reveal";
 import { SiteFooter } from "@/components/site-footer";
-import { events, schedule } from "@/lib/event-data";
+import { useSiteContent } from "@/components/site-content-provider";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
+  const content = useSiteContent();
   return (
     <main className="overflow-hidden pt-20">
       <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden border-b grunge-scratch">
@@ -35,13 +36,13 @@ function HomePage() {
           <div className="relative z-10">
             <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.65 }}>
               <p className="eyebrow"><Zap className="size-4" fill="currentColor" /> Orbit School × IT Club of Orbit</p>
-              <h1 className="brush-title mt-7 text-[clamp(5rem,12vw,10.5rem)]">IT JATRAA</h1>
-              <p className="-mt-2 font-brush text-[clamp(4.5rem,11vw,9.5rem)] leading-none text-primary drop-shadow-[5px_7px_0_var(--navy-deep)]">2083</p>
+              <h1 className="brush-title mt-7 text-[clamp(5rem,12vw,10.5rem)]">{content.brand.title}</h1>
+              <p className="-mt-2 font-brush text-[clamp(4.5rem,11vw,9.5rem)] leading-none text-primary drop-shadow-[5px_7px_0_var(--navy-deep)]">{content.brand.year}</p>
               <div className="tape-strip mt-7 inline-block -rotate-1 px-6 py-4 font-display text-xl font-black uppercase italic tracking-wide shadow-orange sm:text-2xl md:px-9">
-                5 arenas. 4 days. 1 epic showdown.
+                {content.brand.tagline}
               </div>
               <p className="mt-7 flex flex-wrap items-center gap-3 font-display text-xl font-bold uppercase italic tracking-wider md:text-2xl">
-                <CalendarDays className="text-primary" /> Poush 09–12 <span className="text-primary">|</span> पौष ०९–१२
+                <CalendarDays className="text-primary" /> {content.brand.dateEnglish} <span className="text-primary">|</span> {content.brand.dateNepali}
               </p>
               <div className="mt-9 flex flex-col gap-4 sm:flex-row">
                 <Button asChild variant="hero" size="xl"><Link to="/register">Register now <ArrowRight /></Link></Button>
@@ -68,7 +69,7 @@ function HomePage() {
           <p className="max-w-sm text-lg text-muted-foreground">Four days. Five arenas. Pick the challenge that matches your kind of brilliant.</p>
         </Reveal>
         <div className="mt-12 grid gap-7 md:grid-cols-3">
-          {events.map((event, index) => <EventCard key={event.key} event={event} index={index} />)}
+          {content.events.map((event, index) => <EventCard key={event.key} event={event} index={index} />)}
         </div>
       </section>
 
@@ -81,7 +82,7 @@ function HomePage() {
             <Button asChild variant="ink" size="xl" className="mt-8"><Link to="/about">Meet the organizers <ArrowRight /></Link></Button>
           </Reveal>
           <Reveal delay={0.15} className="rotate-1 bg-background p-5 shadow-poster">
-            <img src={organizerLogos.url} alt="Orbit School and IT Club of Orbit logos" className="w-full" />
+            <ItJatraLogo className="aspect-[3/1] w-full" alt="IT Jatraaa, Orbit College" />
             <p className="mt-4 text-center font-display text-sm font-bold uppercase tracking-widest text-foreground">Jointly presented by Orbit School & IT Club of Orbit</p>
           </Reveal>
         </div>
@@ -90,7 +91,7 @@ function HomePage() {
       <section className="section-shell py-24 md:py-32">
         <Reveal><p className="eyebrow">Mark your calendar</p><h2 className="brush-title mt-4 text-6xl md:text-8xl">Four days. <span className="text-primary">All in.</span></h2></Reveal>
         <div className="mt-12 grid gap-5 md:grid-cols-2">
-          {schedule.map((item, index) => (
+          {content.schedule.map((item, index) => (
             <Reveal key={`${item.day}-${item.event}`} delay={index * 0.05} className="group border-l-4 border-primary bg-card p-6 transition-transform hover:translate-x-1">
               <div className="flex items-center justify-between gap-4"><p className="font-display text-xl font-black uppercase italic text-primary">{item.day} <span className="text-foreground">| {item.nepali}</span></p><CalendarDays className="text-muted-foreground" /></div>
               <h3 className="mt-5 font-display text-3xl font-black uppercase italic">{item.event}</h3>
@@ -101,7 +102,7 @@ function HomePage() {
         <Button asChild variant="outline" size="lg" className="mt-8"><Link to="/schedule">View full schedule <ArrowRight /></Link></Button>
       </section>
 
-      <section className="border-y bg-navy-deep py-20">
+      <section className="border-y bg-navy-deep py-20 text-paper">
         <div className="section-shell">
           <Reveal className="text-center"><p className="eyebrow">Why participate?</p><h2 className="brush-title mt-4 text-5xl md:text-7xl">Your skills deserve a <span className="text-primary">spotlight.</span></h2></Reveal>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -111,7 +112,7 @@ function HomePage() {
               { icon: Mountain, title: "Connect", text: "Meet other technology enthusiasts." },
               { icon: Trophy, title: "Level up", text: "Learn through practical challenges." },
             ].map((item, index) => (
-              <Reveal key={item.title} delay={index * 0.08} className="border bg-background p-6 text-center">
+              <Reveal key={item.title} delay={index * 0.08} className="border bg-background p-6 text-center text-foreground">
                 <item.icon className="mx-auto size-10 text-primary" /><h3 className="mt-4 font-display text-2xl font-black uppercase italic">{item.title}</h3><p className="mt-2 text-sm text-muted-foreground">{item.text}</p>
               </Reveal>
             ))}
@@ -126,8 +127,8 @@ function HomePage() {
           <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">Choose your event, bring your ideas, and make IT JATRAA yours.</p>
           <Button asChild variant="hero" size="xl" className="mt-8"><Link to="/register">Start your registration <ArrowRight /></Link></Button>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 text-sm text-muted-foreground sm:flex-row sm:gap-8">
-            <a href="mailto:itcluboforbit2063@gmail.com" className="flex items-center gap-2 hover:text-primary"><Mail className="size-4" /> itcluboforbit2063@gmail.com</a>
-            <a href="https://instagram.com/itclubof_orbit" target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:text-primary"><Instagram className="size-4" /> @itclubof_orbit</a>
+            <a href={`mailto:${content.brand.contactEmail}`} className="flex items-center gap-2 hover:text-primary"><Mail className="size-4" /> {content.brand.contactEmail}</a>
+            <a href={content.brand.instagramUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:text-primary"><Instagram className="size-4" /> {content.brand.instagramHandle}</a>
           </div>
         </Reveal>
       </section>

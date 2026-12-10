@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { Menu, X, Zap } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
+import { ItJatraLogo } from "@/components/it-jatra-logo";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
@@ -19,12 +20,11 @@ export function SiteHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b bg-background/95">
       <div className="section-shell flex h-20 items-center justify-between gap-5">
-        <Link to="/" className="group flex items-center gap-2" aria-label="IT JATRAA home">
-          <span className="flex size-9 rotate-[-5deg] items-center justify-center bg-primary text-primary-foreground transition-transform group-hover:rotate-3">
-            <Zap className="size-5" fill="currentColor" />
-          </span>
-          <span className="font-display text-2xl font-black italic tracking-tight">IT JATRAA <span className="text-primary">2083</span></span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link to="/" className="group flex items-center" aria-label="IT JATRAA home">
+            <ItJatraLogo className="h-14 w-36 sm:h-16 sm:w-40" />
+          </Link>
+        </div>
 
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
           {navItems.map((item) => (
@@ -41,8 +41,9 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link to="/auth" className="text-sm font-semibold text-muted-foreground hover:text-foreground">Admin portal</Link>
-          <Button asChild variant="hero" size="lg"><Link to="/register">Register now</Link></Button>
+          <Button asChild variant="hero" size="lg">
+            <Link to="/register">Register now</Link>
+          </Button>
         </div>
 
         <button
@@ -67,12 +68,20 @@ export function SiteHeader() {
           >
             <div className="section-shell flex flex-col gap-1 py-5">
               {navItems.map((item) => (
-                <Link key={item.to} to={item.to} onClick={() => setOpen(false)} className="border-b py-3 font-display text-xl font-bold uppercase italic">
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setOpen(false)}
+                  className="border-b py-3 font-display text-xl font-bold uppercase italic"
+                >
                   {item.label}
                 </Link>
               ))}
-              <Link to="/auth" onClick={() => setOpen(false)} className="py-3 font-display text-xl font-bold uppercase italic">Admin portal</Link>
-              <Button asChild variant="hero" size="xl" className="mt-3"><Link to="/register" onClick={() => setOpen(false)}>Register now</Link></Button>
+              <Button asChild variant="hero" size="xl" className="mt-3">
+                <Link to="/register" onClick={() => setOpen(false)}>
+                  Register now
+                </Link>
+              </Button>
             </div>
           </motion.nav>
         )}

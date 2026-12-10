@@ -15,6 +15,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
+import { SiteContentProvider } from "@/components/site-content-provider";
+import { getPublicSiteContent } from "@/lib/site-content.functions";
 
 function NotFoundComponent() {
   return (
@@ -30,7 +32,7 @@ function NotFoundComponent() {
 }
 
 function ButtonLinkHome() {
-  return <Link to="/" className="mt-7 inline-flex bg-navy-deep px-6 py-3 font-display font-black uppercase italic text-foreground">Back to IT JATRAA</Link>;
+  return <Link to="/" className="mt-7 inline-flex bg-navy-deep px-6 py-3 font-display font-black uppercase italic text-paper">Back to IT JATRAA</Link>;
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -44,7 +46,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <h1 className="font-display text-4xl font-black uppercase italic">This round didn't load</h1>
         <p className="mt-3">Something went wrong. Try again or head back to the main event.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button onClick={() => { router.invalidate(); reset(); }} className="bg-navy-deep px-5 py-3 font-display font-bold uppercase text-foreground">Try again</button>
+          <button onClick={() => { router.invalidate(); reset(); }} className="bg-navy-deep px-5 py-3 font-display font-bold uppercase text-paper">Try again</button>
           <a href="/" className="border border-paper-foreground/30 px-5 py-3 font-display font-bold uppercase">Go home</a>
         </div>
       </div>
@@ -53,6 +55,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: () => getPublicSiteContent(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -85,6 +88,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const siteContent = Route.useLoaderData();
   const router = useRouter();
 
   useEffect(() => {
@@ -98,9 +102,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SiteHeader />
-      <Outlet />
-      <Toaster theme="dark" position="bottom-right" />
+      <SiteContentProvider content={siteContent}>
+        <SiteHeader />
+        <Outlet />
+        <Toaster theme="dark" position="bottom-right" />
+      </SiteContentProvider>
     </QueryClientProvider>
   );
 }

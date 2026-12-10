@@ -1,93 +1,223 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { Database } from "@/integrations/supabase/types";
-import { registrationSchema, splitTeamMemberNames, type EventKey } from "@/lib/registration-schema";
+import { requireAppDatabase } from "@/lib/cloudflare-env";
+import type { D1Database } from "@/lib/d1-database";
+import {
+  eventKeys,
+  paymentStatuses,
+  registrationSchema,
+  registrationStatuses,
+  splitTeamMemberNames,
+  type EventKey,
+  type PaymentStatus,
+  type RegistrationStatus,
+} from "@/lib/registration-schema";
+import { getSiteEvent } from "@/lib/site-content";
+import { readSiteContent } from "@/lib/site-content-database";
+
+const maximumProofBytes = 1_000_000;
+
+const registrationSubmissionSchema = registrationSchema.extend({
+  paymentProofDataUrl: z.string().max(1_400_000),
+});
+
+type AvailabilityRow = { event: EventKey; is_open: number };
+type RegistrationRow = Omit<AdminRegistration, "team_members"> & {
+  team_members: string;
+};
+
+function isImageSignature(bytes: Uint8Array, mimeType: string) {
+  if (mimeType === "image/png") {
+    return (
+      bytes.length >= 8 &&
+      [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value)
+    );
+  }
+  if (mimeType === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  }
+  return (
+    mimeType === "image/webp" &&
+    bytes.length >= 12 &&
+    String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" &&
+    String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP"
+  );
+}
+
+function decodePaymentProof(dataUrl: string) {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) {
+    throw new Error("Upload a valid JPEG, PNG, or WebP payment screenshot.");
+  }
+
+  const mimeType = match[1]!;
+  const binary = atob(match[2]!);
+  if (binary.length === 0 || binary.length > maximumProofBytes) {
+    throw new Error("The payment screenshot must be no larger than 1 MB.");
+  }
+
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  if (!isImageSignature(bytes, mimeType)) {
+    throw new Error("The uploaded file does not match its image format.");
+  }
+
+  return { bytes, mimeType };
+}
+
+function parseTeamMembers(value: string) {
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(value);
+  } catch (error) {
+    throw new Error("A saved registration has invalid team member data.", { cause: error });
+  }
+  if (
+    !Array.isArray(decoded) ||
+    !decoded.every((name: unknown): name is string => typeof name === "string")
+  ) {
+    throw new Error("A saved registration has invalid team member data.");
+  }
+  return decoded;
+}
 
 export const getEventAvailability = createServerFn({ method: "GET" }).handler(async () => {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  const supabase = createClient<Database>(process.env["SUPABASE_URL"]!, key, {
-    auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    global: {
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
-          headers.delete("Authorization");
-        }
-        headers.set("apikey", key);
-        return fetch(input, { ...init, headers });
-      },
-    },
-  });
-
-  const { data, error } = await supabase.from("event_settings").select("event, is_open");
-  if (error) throw new Error("Event availability could not be loaded. Please try again.");
-  return data as { event: EventKey; is_open: boolean }[];
+  const database = await requireAppDatabase();
+  const { results } = await database
+    .prepare("SELECT event, is_open FROM event_settings ORDER BY event")
+    .all<AvailabilityRow>();
+  return results.map((item) => ({ event: item.event, is_open: item.is_open === 1 }));
 });
 
 export const submitRegistration = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => registrationSchema.parse(input))
+  .validator((input: unknown) => registrationSubmissionSchema.parse(input))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const database = await requireAppDatabase();
+    const eventSetting = await database
+      .prepare("SELECT is_open FROM event_settings WHERE event = ? LIMIT 1")
+      .bind(data.event)
+      .first<{ is_open: number }>();
 
-    const { data: eventSetting, error: eventError } = await supabaseAdmin
-      .from("event_settings")
-      .select("is_open")
-      .eq("event", data.event)
-      .single();
-
-    if (eventError || !eventSetting) {
+    if (!eventSetting) {
       throw new Error("We could not verify event availability. Please try again.");
     }
-    if (!eventSetting.is_open) {
+    if (eventSetting.is_open !== 1) {
       throw new Error("Registration for this event is currently closed.");
     }
 
+    const proof = decodePaymentProof(data.paymentProofDataUrl);
+    const { content } = await readSiteContent(database);
+    if (
+      !content.payment.recipientOneQrUrl ||
+      !content.payment.recipientOneName ||
+      !content.payment.recipientOnePhone ||
+      !content.payment.recipientTwoQrUrl ||
+      !content.payment.recipientTwoName ||
+      !content.payment.recipientTwoPhone
+    ) {
+      throw new Error("eSewa payment details are not set up yet. Please contact the organizers.");
+    }
+    const registrationFee = getSiteEvent(content, data.event).fee;
+    const duplicateReference = await database
+      .prepare("SELECT id FROM registrations WHERE lower(payment_reference) = lower(?) LIMIT 1")
+      .bind(data.paymentReference)
+      .first<{ id: string }>();
+    if (duplicateReference) {
+      throw new Error("This eSewa transaction reference has already been submitted.");
+    }
     const isTeam = data.participationType === "team";
-    const payload = {
-      full_name: data.fullName,
-      email: data.email,
-      phone: data.phone,
-      school: data.school,
-      grade: data.grade,
-      address: data.address,
-      event: data.event,
-      participation_type: data.participationType,
-      team_name: isTeam ? data.teamName!.trim() : null,
-      team_size: isTeam ? data.teamSize : 1,
-      team_leader_name: isTeam ? data.teamLeaderName!.trim() : null,
-      team_leader_email: isTeam ? data.teamLeaderEmail!.trim().toLowerCase() : null,
-      team_leader_phone: isTeam ? data.teamLeaderPhone!.trim() : null,
-      team_members: isTeam ? splitTeamMemberNames(data.teamMemberNames ?? "") : [],
-      experience: data.experience?.trim() || null,
-      motivation: data.motivation?.trim() || null,
-    };
+    const registrationId = crypto.randomUUID();
+    const registrationCode = `ITJ-${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+    const createdAt = new Date().toISOString();
+    const teamMembers = isTeam ? splitTeamMemberNames(data.teamMemberNames ?? "") : [];
 
-    const { data: registration, error } = await supabaseAdmin
-      .from("registrations")
-      .insert(payload)
-      .select("registration_code, event, full_name")
-      .single();
-
-    if (error) {
-      if (error.code === "23505") {
+    let registration: { registration_code: string; event: string; full_name: string } | null;
+    try {
+      registration = await database
+        .prepare(
+          `INSERT INTO registrations (
+            id, registration_code, full_name, email, phone, school, grade, address,
+            event, event_option, registration_fee, participation_type, team_name, team_size,
+            team_leader_name, team_leader_email, team_leader_phone, team_members, experience,
+            motivation, payment_reference, payment_proof, payment_proof_mime, payment_status,
+            payment_verified_at, status, created_at, updated_at
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            'submitted', NULL, 'pending', ?, ?
+          )
+          RETURNING registration_code, event, full_name`,
+        )
+        .bind(
+          registrationId,
+          registrationCode,
+          data.fullName,
+          data.email,
+          data.phone,
+          data.school,
+          data.grade,
+          data.address,
+          data.event,
+          data.eventOption ?? null,
+          registrationFee,
+          data.participationType,
+          isTeam ? data.teamName!.trim() : null,
+          isTeam ? data.teamSize : 1,
+          isTeam ? data.teamLeaderName!.trim() : null,
+          isTeam ? data.teamLeaderEmail!.trim().toLowerCase() : null,
+          isTeam ? data.teamLeaderPhone!.trim() : null,
+          JSON.stringify(teamMembers),
+          data.experience?.trim() || null,
+          data.motivation?.trim() || null,
+          data.paymentReference,
+          proof.bytes,
+          proof.mimeType,
+          createdAt,
+          createdAt,
+        )
+        .first<{ registration_code: string; event: string; full_name: string }>();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (
+        message.includes("registrations_unique_email_event") ||
+        message.includes("registrations_unique_payment_reference")
+      ) {
+        if (message.includes("registrations_unique_payment_reference")) {
+          throw new Error("This eSewa transaction reference has already been submitted.");
+        }
         throw new Error("This email is already registered for the selected event.");
       }
-      throw new Error("Your registration could not be saved. Please review your details and try again.");
+      throw new Error(
+        "Your registration could not be saved. Please review your details and try again.",
+        {
+          cause: error,
+        },
+      );
+    }
+
+    if (!registration) {
+      throw new Error("Your registration could not be saved. Please try again.");
     }
 
     return {
       registrationCode: registration.registration_code,
       event: registration.event as EventKey,
+      eventOption: data.eventOption ?? null,
       fullName: registration.full_name,
+      registrationFee,
     };
   });
 
 export const adminFiltersSchema = z.object({
   search: z.string().trim().max(100).optional(),
-  event: z.enum(["all", "hackathon", "esports", "robo_battle"]).optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  event: z.enum(["all", ...eventKeys]).optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .or(z.literal("")),
 });
 
 export type AdminRegistration = {
@@ -100,6 +230,8 @@ export type AdminRegistration = {
   grade: string;
   address: string;
   event: EventKey;
+  event_option: string | null;
+  registration_fee: number;
   participation_type: "individual" | "team";
   team_name: string | null;
   team_size: number;
@@ -109,7 +241,90 @@ export type AdminRegistration = {
   team_members: string[];
   experience: string | null;
   motivation: string | null;
-  status: "pending" | "confirmed" | "waitlisted" | "rejected";
+  payment_reference: string;
+  payment_status: PaymentStatus;
+  payment_verified_at: string | null;
+  status: RegistrationStatus;
   created_at: string;
   updated_at: string;
 };
+
+export const updateStoredRegistrationStatusSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(registrationStatuses),
+});
+
+export const updateStoredPaymentStatusSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(paymentStatuses),
+});
+
+export async function listStoredRegistrations(database: D1Database) {
+  const { results } = await database
+    .prepare(
+      `SELECT id, registration_code, full_name, email, phone, school, grade, address, event,
+        event_option, registration_fee, participation_type, team_name, team_size,
+        team_leader_name, team_leader_email, team_leader_phone, team_members, experience,
+        motivation, payment_reference, payment_status, payment_verified_at, status,
+        created_at, updated_at
+       FROM registrations
+       ORDER BY created_at DESC`,
+    )
+    .all<RegistrationRow>();
+
+  return results.map((row) => ({ ...row, team_members: parseTeamMembers(row.team_members) }));
+}
+
+export async function getStoredPaymentProof(database: D1Database, id: string) {
+  const row = await database
+    .prepare("SELECT payment_proof, payment_proof_mime FROM registrations WHERE id = ? LIMIT 1")
+    .bind(id)
+    .first<{ payment_proof: ArrayBuffer | Uint8Array; payment_proof_mime: string }>();
+  if (!row) throw new Error("The payment screenshot could not be found.");
+
+  const bytes =
+    row.payment_proof instanceof Uint8Array ? row.payment_proof : new Uint8Array(row.payment_proof);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return `data:${row.payment_proof_mime};base64,${btoa(binary)}`;
+}
+
+export async function updateStoredRegistrationStatus(
+  database: D1Database,
+  id: string,
+  status: RegistrationStatus,
+) {
+  const registration = await database
+    .prepare("SELECT payment_status FROM registrations WHERE id = ? LIMIT 1")
+    .bind(id)
+    .first<{ payment_status: PaymentStatus }>();
+  if (!registration) throw new Error("The registration could not be found.");
+  if (status === "confirmed" && registration.payment_status !== "verified") {
+    throw new Error("Verify the eSewa payment before confirming this registration.");
+  }
+  await database
+    .prepare("UPDATE registrations SET status = ?, updated_at = ? WHERE id = ?")
+    .bind(status, new Date().toISOString(), id)
+    .run();
+}
+
+export async function updateStoredPaymentStatus(
+  database: D1Database,
+  id: string,
+  status: PaymentStatus,
+) {
+  const registration = await database
+    .prepare("SELECT id FROM registrations WHERE id = ? LIMIT 1")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!registration) throw new Error("The registration could not be found.");
+  const now = new Date().toISOString();
+  await database
+    .prepare(
+      "UPDATE registrations SET payment_status = ?, payment_verified_at = ?, updated_at = ? WHERE id = ?",
+    )
+    .bind(status, status === "verified" ? now : null, now, id)
+    .run();
+}
