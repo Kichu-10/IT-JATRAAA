@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
+    "db:migrate:turso": "node scripts/migrate-turso.mjs",
     "db:migrate:local": "wrangler d1 migrations apply it-jatraa-content --local",
     "db:migrate:remote": "wrangler d1 migrations apply it-jatraa-content --remote",
     "lint": "eslint .",
@@ -22,6 +23,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@libsql/client": "^0.18.0",
     "@lovable.dev/cloud-auth-js": "^1.3.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",

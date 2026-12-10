@@ -1,16 +1,35 @@
-# Cloudflare D1 (SQLite) setup
+# Database setup
 
-The site uses one Cloudflare D1 database (SQLite) for editable site content, event availability, registrations, and eSewa payment records. Payment screenshots are stored as private database BLOBs and are only returned to authenticated admins. Supabase is used only for organizer sign-in and admin-role checks; no Lovable schema changes are required.
+The app stores editable site content, event availability, registrations, and eSewa payment records in SQLite. Payment screenshots are saved as private database BLOBs and are only returned to authenticated admins. Supabase is used for organizer sign-in and admin-role checks.
 
-1. Create a D1 database named `it-jatraa-content` in the Cloudflare dashboard.
-2. Replace the placeholder `database_id` in the root `wrangler.jsonc` with the database ID from Cloudflare.
-3. Apply migrations `0001_site_content.sql`, `0002_registrations_and_payments.sql`, `0003_case_insensitive_payment_reference.sql`, `0004_organizers_and_dual_esewa_qrs.sql`, `0005_president_photo.sql`, `0006_vice_president_photo.sql`, `0007_sujit_kunwar_event_coordinator.sql`, `0008_organizer_profile_photos.sql`, and `0009_remove_sudip_kunwar_from_roster.sql` with `npm run db:migrate:remote`.
-4. Deploy the site using the existing Cloudflare deployment process.
+## Local development
 
-For local development, `npm run dev` applies the schema to Wrangler's local D1 database, builds the Worker, and runs it with Wrangler at `http://localhost:8787`. Local data is stored under `.wrangler/state/`.
+Local development continues to use Cloudflare D1 through Wrangler:
 
-The first successful site-content request inserts the current site defaults, including the organizer roster, organizer photos, and both public eSewa QR images under `public/`. Event registrations are saved in SQLite with a single fee per team/entry (never multiplied by the number of players), an eSewa transaction reference, and a JPEG/PNG/WebP screenshot up to 1 MB. After signing in as an admin at `/auth`, open `/admin` to edit the organizer roster, organizer photos, and payment details, review private payment screenshots, and mark payments verified or rejected.
+1. `npm run dev` applies the D1 migrations locally, builds the Worker, and starts Wrangler at `http://localhost:8787`.
+2. Local D1 data is stored under `.wrangler/state/`.
 
-Existing registrations previously stored in Supabase are not automatically copied into D1. The new admin dashboard reads registration data from D1.
+The first successful site-content request inserts the current site defaults, including organizer details, photos, and eSewa QR URLs. Registrations use one fee per team/entry and store the submitted payment reference and screenshot.
 
-The local Worker preview uses the same D1 binding as the local migration command. Re-run `npm run dev` after code changes to rebuild the Worker.
+## Cloudflare deployment
+
+To keep using D1 in production:
+
+1. Create a D1 database named `it-jatraa-content` in Cloudflare.
+2. Replace the placeholder `database_id` in the root `wrangler.jsonc` with the real database ID.
+3. Apply the migrations in `d1/migrations/` with `npm run db:migrate:remote`.
+4. Deploy the site to Cloudflare Workers using the existing Wrangler deployment process.
+
+## Vercel deployment with Turso
+
+Vercel does not provide Cloudflare D1 bindings. For Vercel, configure a Turso/libSQL database instead:
+
+1. Create a Turso database and obtain its database URL and an auth token.
+2. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project's Environment Variables for Production (and Preview if needed). Keep the token server-only; do not prefix it with `VITE_` or commit it.
+3. Apply the schema once by setting those same variables locally and running `npm.cmd run db:migrate:turso`.
+4. In Vercel, use the repository directory containing `package.json` as the Root Directory, `npm run build` as the Build Command, and leave Output Directory unset. Nitro writes the Vercel Build Output API files to `.vercel/output`.
+5. Redeploy after saving the environment variables and project settings.
+
+The Vercel build selects Nitro's `vercel` preset automatically. `db:migrate:turso` creates the tables and indexes; it does not copy existing rows from a D1 database. If you have existing D1 registrations or admin-edited content to preserve, export and import that data before switching the production site to Turso.
+
+After signing in as an admin at `/auth`, use `/admin` to edit the organizer roster and payment details, review private payment screenshots, and mark payments verified or rejected.
