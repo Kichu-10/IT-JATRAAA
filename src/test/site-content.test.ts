@@ -36,6 +36,17 @@ class MemorySiteContentDatabase implements D1Database {
 }
 
 describe("site content storage", () => {
+  it("defaults the event to Poush 09–10 with Rs. 800 esports fees", () => {
+    expect(defaultSiteContent.brand.dateEnglish).toBe("Poush 09–10");
+    expect(defaultSiteContent.brand.dateNepali).toBe("पौष ०९–१०");
+    expect(defaultSiteContent.schedule.map(({ day }) => day)).toEqual(["POUSH 09", "POUSH 10"]);
+    expect(
+      defaultSiteContent.events
+        .filter((event) => event.key === "freefire" || event.key === "pubg")
+        .map(({ fee }) => fee),
+    ).toEqual([800, 800]);
+  });
+
   it("initializes defaults once and persists validated edits", async () => {
     const database = new MemorySiteContentDatabase();
     const initial = await readSiteContent(database);

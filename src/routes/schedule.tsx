@@ -7,10 +7,10 @@ import { useSiteContent } from "@/components/site-content-provider";
 
 export const Route = createFileRoute("/schedule")({
   head: () => ({ meta: [
-    { title: "Event Schedule | Poush 09–12 | IT JATRAA" },
-    { name: "description", content: "See the two-day IT JATRAA event schedule for Poush 09–12. Exact timings will be announced by the organizers." },
+    { title: "Event Schedule | Poush 09–10 | IT JATRAA" },
+    { name: "description", content: "See the two-day IT JATRAA event schedule for Poush 09–10. Exact timings will be announced by the organizers." },
     { property: "og:title", content: "IT JATRAA Schedule" },
-    { property: "og:description", content: "Two days of code, competition, and robotics on Poush 09–12." },
+    { property: "og:description", content: "Two days of code, competition, and robotics on Poush 09–10." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
   ] }),
   component: SchedulePage,

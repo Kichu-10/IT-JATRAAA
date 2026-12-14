@@ -58,7 +58,7 @@ export const events = [
     description: "Choose BR or CS, then register to compete in that Free Fire mode.",
     image: "/events/freefire.png",
     number: "02",
-    fee: 1000,
+    fee: 800,
     highlights: [
       "Choose BR or CS when registering",
       "Compete in your selected Free Fire mode",
@@ -84,7 +84,7 @@ export const events = [
     description: "Play six selection matches and six finals using the published map order.",
     image: "/events/pubg.png",
     number: "03",
-    fee: 1000,
+    fee: 800,
     highlights: [
       "Six matches in selection",
       "Six matches in the final",
@@ -322,17 +322,5 @@ export const schedule = [
     nepali: "पौष १०",
     event: "EVENT LINEUP",
     detail: "Sessions and timings to be announced.",
-  },
-  {
-    day: "POUSH 11",
-    nepali: "पौष ११",
-    event: "EVENT LINEUP",
-    detail: "Sessions and timings to be announced.",
-  },
-  {
-    day: "POUSH 12",
-    nepali: "पौष १२",
-    event: "FINALS & CLOSING",
-    detail: "Final sessions and closing details to be announced.",
   },
 ];

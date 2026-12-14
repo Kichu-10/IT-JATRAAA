@@ -264,9 +264,9 @@ export const defaultSiteContent: SiteContent = siteContentSchema.parse({
   brand: {
     title: "IT JATRAA",
     year: "2083",
-    tagline: "5 arenas. 4 days. 1 epic showdown.",
-    dateEnglish: "Poush 09–12",
-    dateNepali: "पौष ०९–१२",
+    tagline: "5 arenas. 2 days. 1 epic showdown.",
+    dateEnglish: "Poush 09–10",
+    dateNepali: "पौष ०९–१०",
     logoUrl: "/it-jatraa-logo-clean.png",
     posterUrl: "/it-jatraa-reference-poster.jpg",
     contactEmail: "itcluboforbit2063@gmail.com",

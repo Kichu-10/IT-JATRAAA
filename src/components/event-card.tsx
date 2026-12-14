@@ -76,7 +76,7 @@ export function EventCard({ event, index = 0 }: { event: SiteContent["events"][n
               </section>
               {event.options && <div className="mt-5 grid gap-3 sm:grid-cols-2">{event.options.map((option) => <div key={option.value} className="border border-paper-foreground/15 bg-white/60 p-4"><p className="font-display font-black uppercase italic">{option.label}</p><p className="mt-1 text-sm leading-relaxed text-paper-foreground/70">{option.description}</p></div>)}</div>}
               {event.key === "pubg" && <PubgMatchPlan compact maps={event.matchMaps ?? []} />}
-              <p className="mt-7 flex items-start gap-2 border-t border-paper-foreground/20 pt-5 text-sm opacity-75"><CalendarDays className="mt-0.5 size-4 shrink-0" /> Poush 09–12. Exact session timings and event rules will be announced by the organizers.</p>
+              <p className="mt-7 flex items-start gap-2 border-t border-paper-foreground/20 pt-5 text-sm opacity-75"><CalendarDays className="mt-0.5 size-4 shrink-0" /> {content.brand.dateEnglish}. Exact session timings and event rules will be announced by the organizers.</p>
               <Button asChild variant="ink" size="xl" className="mt-7 w-full"><Link to="/register" search={{ event: event.key as EventKey }}>Register for {event.title} <ArrowRight /></Link></Button>
             </motion.div>
           </motion.div>

@@ -13,12 +13,12 @@ export const Route = createFileRoute("/about")({
       {
         name: "description",
         content:
-          "Learn about IT JATRAA, presented by Orbit School and IT Club of Orbit, on Poush 09–12.",
+          "Learn about IT JATRAA, presented by Orbit School and IT Club of Orbit, on Poush 09–10.",
       },
       { property: "og:title", content: "About IT JATRAA" },
       {
         property: "og:description",
-        content: "Four days of practical challenges, fearless ideas, gaming, and robotics.",
+        content: "Two days of practical challenges, fearless ideas, gaming, and robotics.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -104,7 +104,7 @@ function AboutPage() {
               {
                 icon: Users,
                 name: "Orbit School",
-                text: "Event presenter, bringing the student technology community together for four days of competition.",
+                text: "Event presenter, bringing the student technology community together for two days of competition.",
               },
               {
                 icon: Gamepad2,

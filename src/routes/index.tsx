@@ -13,9 +13,9 @@ import { useSiteContent } from "@/components/site-content-provider";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "IT JATRAA | 5 Arenas. 4 Days. 1 Epic Showdown." },
-      { name: "description", content: "Join Hackathon, Free Fire, PUBG, eFootball, and Robotics at IT JATRAA, presented by Orbit School and IT Club of Orbit on Poush 09–12." },
-      { property: "og:title", content: "IT JATRAA — 5 Arenas. 4 Days. 1 Epic Showdown." },
+      { title: "IT JATRAA | 5 Arenas. 2 Days. 1 Epic Showdown." },
+      { name: "description", content: "Join Hackathon, Free Fire, PUBG, eFootball, and Robotics at IT JATRAA, presented by Orbit School and IT Club of Orbit on Poush 09–10." },
+      { property: "og:title", content: "IT JATRAA — 5 Arenas. 2 Days. 1 Epic Showdown." },
       { property: "og:description", content: "Code, compete, build, and battle. Register for IT JATRAA." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -66,7 +66,7 @@ function HomePage() {
       <section id="events" className="section-shell py-24 md:py-32">
         <Reveal className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div><p className="eyebrow">Choose your arena</p><h2 className="brush-title mt-4 text-6xl md:text-8xl">Five ways to <span className="text-primary">show up.</span></h2></div>
-          <p className="max-w-sm text-lg text-muted-foreground">Four days. Five arenas. Pick the challenge that matches your kind of brilliant.</p>
+          <p className="max-w-sm text-lg text-muted-foreground">Two days. Five arenas. Pick the challenge that matches your kind of brilliant.</p>
         </Reveal>
         <div className="mt-12 grid gap-7 md:grid-cols-3">
           {content.events.map((event, index) => <EventCard key={event.key} event={event} index={index} />)}
@@ -78,7 +78,7 @@ function HomePage() {
           <Reveal>
             <p className="eyebrow">Behind the showdown</p>
             <h2 className="mt-4 font-display text-6xl font-black uppercase italic leading-[0.9] md:text-8xl">Built by minds who <span className="text-primary">make things.</span></h2>
-            <p className="mt-7 max-w-xl text-lg leading-relaxed opacity-80">IT JATRAA brings students, creators, gamers, and engineers together for four days of practical challenges, fearless ideas, and friendly competition.</p>
+            <p className="mt-7 max-w-xl text-lg leading-relaxed opacity-80">IT JATRAA brings students, creators, gamers, and engineers together for two days of practical challenges, fearless ideas, and friendly competition.</p>
             <Button asChild variant="ink" size="xl" className="mt-8"><Link to="/about">Meet the organizers <ArrowRight /></Link></Button>
           </Reveal>
           <Reveal delay={0.15} className="rotate-1 bg-background p-5 shadow-poster">
@@ -89,7 +89,7 @@ function HomePage() {
       </section>
 
       <section className="section-shell py-24 md:py-32">
-        <Reveal><p className="eyebrow">Mark your calendar</p><h2 className="brush-title mt-4 text-6xl md:text-8xl">Four days. <span className="text-primary">All in.</span></h2></Reveal>
+        <Reveal><p className="eyebrow">Mark your calendar</p><h2 className="brush-title mt-4 text-6xl md:text-8xl">Two days. <span className="text-primary">All in.</span></h2></Reveal>
         <div className="mt-12 grid gap-5 md:grid-cols-2">
           {content.schedule.map((item, index) => (
             <Reveal key={`${item.day}-${item.event}`} delay={index * 0.05} className="group border-l-4 border-primary bg-card p-6 transition-transform hover:translate-x-1">
