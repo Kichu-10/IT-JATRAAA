@@ -224,12 +224,13 @@ describe("site content storage", () => {
       ["freefire_br", 800],
       ["freefire_cs", 500],
     ]);
-    expect(loaded.content.organizers.eventCoordinators.slice(-2)).toEqual([
+    expect(loaded.content.organizers.eventCoordinators.slice(-3)).toEqual([
       { name: "Binaya Khatiwoda", photoUrl: "/organizers/event-coordinator-binaya.jpg" },
       { name: "Sambidhan Rijal", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
+      { name: "Sajan Sapkota", photoUrl: "/organizers/event-coordinator-sajan-sapkota.jpg" },
     ]);
     const reloaded = await readSiteContent(database);
-    expect(reloaded.content.organizers.eventCoordinators).toHaveLength(5);
+    expect(reloaded.content.organizers.eventCoordinators).toHaveLength(6);
   });
 
   it("adds the supplied photos to existing coordinator profiles without duplicating them", async () => {
@@ -256,7 +257,10 @@ describe("site content storage", () => {
         name: "Binaya Khatiwoda",
         photoUrl: "/organizers/event-coordinator-binaya.jpg",
       },
-      { name: "Sajan Sapkota", photoUrl: "" },
+      {
+        name: "Sajan Sapkota",
+        photoUrl: "/organizers/event-coordinator-sajan-sapkota.jpg",
+      },
     ]);
   });
 
@@ -310,6 +314,7 @@ describe("site content storage", () => {
       "Sujit Kunwar",
       "Binaya Khatiwoda",
       "Sambidhan Rijal",
+      "Sajan Sapkota",
     ]);
     expect(parsed.organizers.presidentPhotoUrl).toBe("/organizers/president-krichan-adhikari.jpg");
     expect(parsed.organizers.eventCoordinators[0]?.photoUrl).toBe(

@@ -143,7 +143,7 @@ function ensureCurrentEventRequirements(content: SiteContent): SiteContent {
   };
 
   const eventCoordinators = [...content.organizers.eventCoordinators];
-  for (const coordinator of defaultSiteContent.organizers.eventCoordinators.slice(-2)) {
+  for (const coordinator of defaultSiteContent.organizers.eventCoordinators.slice(3)) {
     const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
     const coordinatorName = normalizeName(coordinator.name);
     const matchingIndices = eventCoordinators.flatMap((existing, index) => {
