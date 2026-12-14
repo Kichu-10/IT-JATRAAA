@@ -1,5 +1,6 @@
 import "./lib/error-capture";
 
+import process from "node:process";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { attachRequestEnvironment } from "./lib/cloudflare-env";
@@ -9,6 +10,18 @@ type ServerEntry = {
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
+
+function exposePublicSupabaseConfigToServer() {
+  const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"];
+  const supabaseKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+
+  if (!process.env["SUPABASE_URL"] && typeof supabaseUrl === "string" && supabaseUrl) {
+    process.env["SUPABASE_URL"] = supabaseUrl;
+  }
+  if (!process.env["SUPABASE_PUBLISHABLE_KEY"] && typeof supabaseKey === "string" && supabaseKey) {
+    process.env["SUPABASE_PUBLISHABLE_KEY"] = supabaseKey;
+  }
+}
 
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
@@ -51,6 +64,8 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // Vercel injects these public build-time values into client code, not process.env.
+      exposePublicSupabaseConfigToServer();
       attachRequestEnvironment(request, env);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
