@@ -107,6 +107,131 @@ describe("site content storage", () => {
     expect(reloaded.content.brand.title).toBe("Orbit Jatra");
   });
 
+  it("adds required ID-card and individual E-Football information to previously saved content", async () => {
+    const database = new MemorySiteContentDatabase();
+    const legacyContent = structuredClone(defaultSiteContent);
+    legacyContent.protocol = legacyContent.protocol.filter(
+      (rule) => !/Identity Card|registration verification/i.test(rule),
+    );
+    legacyContent.protocol = legacyContent.protocol.map((rule) =>
+      rule.startsWith("Only registered participants may compete;")
+        ? "Only registered participants may compete; ask organizers before making any roster changes."
+        : rule,
+    );
+    const efootball = legacyContent.events.find((event) => event.key === "efootball")!;
+    efootball.description = "Face an opponent in a head-to-head eFootball match.";
+    efootball.highlights = efootball.highlights.filter(
+      (highlight) => highlight !== "Individual registration only",
+    );
+    database.row = {
+      content_json: JSON.stringify(legacyContent),
+      updated_at: "2026-12-10T00:00:00.000Z",
+    };
+
+    const loaded = await readSiteContent(database);
+    expect(loaded.content.protocol.join(" ")).toContain(
+      "valid College/School Identity Card (ID Card)",
+    );
+    expect(loaded.content.protocol.join(" ")).toContain("denied entry or participation");
+    expect(loaded.content.protocol.join(" ")).not.toContain("roster changes");
+    const loadedEfootball = loaded.content.events.find((event) => event.key === "efootball");
+    expect(loadedEfootball?.description).toContain("Individual participation only.");
+    expect(loadedEfootball?.highlights).toContain("Individual registration only");
+  });
+
+  it("migrates official RoboBattle and Free Fire BR rules into previously saved content", async () => {
+    const database = new MemorySiteContentDatabase();
+    const legacyContent = structuredClone(defaultSiteContent);
+    legacyContent.rules.freefire = legacyContent.rules.freefire?.filter(
+      (section) => !section.title.startsWith("Free Fire BR ·"),
+    );
+    legacyContent.rules.robotics = [
+      {
+        title: "Robo Battle · build & safety",
+        rules: ["Legacy build rules."],
+      },
+      {
+        title: "Robo Battle · weapons & matches",
+        rules: ["Legacy match rules."],
+      },
+      ...(legacyContent.rules.robotics?.filter((section) =>
+        section.title.startsWith("Robo Race ·"),
+      ) ?? []),
+      { title: "Robo Race · legacy", rules: ["Remove this legacy rule."] },
+    ];
+    const rawLegacyContent = JSON.parse(JSON.stringify(legacyContent)) as {
+      events: Array<{
+        key: string;
+        options?: Array<{ value: string; label: string; description: string }>;
+      }>;
+      rules: typeof legacyContent.rules;
+    };
+    rawLegacyContent.events
+      .find((event) => event.key === "robotics")!
+      .options!.push({
+        value: "robo_race",
+        label: "Robo Race",
+        description: "Legacy category.",
+      });
+    database.row = {
+      content_json: JSON.stringify(rawLegacyContent),
+      updated_at: "2026-12-10T00:00:00.000Z",
+    };
+
+    const loaded = await readSiteContent(database);
+    const freeFireRules = loaded.content.rules.freefire?.flatMap((section) => section.rules) ?? [];
+    const roboticsRules = loaded.content.rules.robotics?.flatMap((section) => section.rules) ?? [];
+    const savedContent = JSON.parse(database.row!.content_json) as typeof loaded.content;
+
+    expect(freeFireRules.join(" ")).toContain("team logo");
+    expect(freeFireRules.join(" ")).toContain("Binaya Khatiwoda");
+    expect(roboticsRules.join(" ")).toContain("6.1 kg");
+    expect(roboticsRules.join(" ")).toContain("emergency power-disconnection");
+    expect(loaded.content.rules.robotics).toHaveLength(16);
+    expect(savedContent.rules.robotics).toEqual(loaded.content.rules.robotics);
+    expect(loaded.content.events.find((event) => event.key === "robotics")?.options).toEqual([
+      {
+        value: "robo_battle",
+        label: "Robo Battle",
+        description: "Build a safety-checked bot for a judged arena match.",
+      },
+    ]);
+    expect(loaded.content.rules.robotics?.some((section) => section.title.startsWith("Robo Race ·"))).toBe(false);
+    expect(database.row!.updated_at).toBe(loaded.updatedAt);
+    expect(loaded.updatedAt).not.toBe("2026-12-10T00:00:00.000Z");
+    const reloaded = await readSiteContent(database);
+    expect(reloaded.updatedAt).toBe(loaded.updatedAt);
+  });
+
+  it("restores both Free Fire categories and appends the new coordinators to saved content", async () => {
+    const database = new MemorySiteContentDatabase();
+    const legacyContent = structuredClone(defaultSiteContent);
+    const freeFire = legacyContent.events.find((event) => event.key === "freefire")!;
+    freeFire.options = freeFire.options?.filter((option) => option.value === "freefire_br");
+    freeFire.options![0]!.fee = 999;
+    legacyContent.organizers.eventCoordinators = legacyContent.organizers.eventCoordinators.slice(
+      0,
+      3,
+    );
+    database.row = {
+      content_json: JSON.stringify(legacyContent),
+      updated_at: "2026-12-10T00:00:00.000Z",
+    };
+
+    const loaded = await readSiteContent(database);
+    const migratedFreeFire = loaded.content.events.find((event) => event.key === "freefire")!;
+    expect(migratedFreeFire.options?.map(({ value, fee }) => [value, fee])).toEqual([
+      ["freefire_br", 800],
+      ["freefire_cs", 500],
+    ]);
+    expect(loaded.content.organizers.eventCoordinators.slice(-2)).toEqual([
+      { name: "Binaya Khatiwoda", photoUrl: "/organizers/event-coordinator-binaya.jpg" },
+      { name: "Sambidhan", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
+    ]);
+    const reloaded = await readSiteContent(database);
+    expect(reloaded.content.organizers.eventCoordinators).toHaveLength(5);
+  });
+
   it("rejects unsafe image URLs and incomplete event sets", () => {
     const unsafeImage = structuredClone(defaultSiteContent);
     unsafeImage.brand.logoUrl = "javascript:alert(1)";
@@ -155,6 +280,8 @@ describe("site content storage", () => {
       "Aaryan Gautam",
       "Samir Sapkota",
       "Sujit Kunwar",
+      "Binaya Khatiwoda",
+      "Sambidhan",
     ]);
     expect(parsed.organizers.presidentPhotoUrl).toBe("/organizers/president-krichan-adhikari.jpg");
     expect(parsed.organizers.eventCoordinators[0]?.photoUrl).toBe(

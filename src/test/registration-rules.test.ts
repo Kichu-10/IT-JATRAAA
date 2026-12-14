@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { registrationSchema, splitTeamMemberNames } from "@/lib/registration-schema";
+import { eventProtocol, events, formatEventFee } from "@/lib/event-data";
+import { defaultSiteContent, getSiteEventFee } from "@/lib/site-content";
 import { registrationsToCsv } from "@/lib/csv";
-import { formatFee } from "@/lib/event-data";
 import type { AdminRegistration } from "@/lib/registrations.functions";
 
 const validParticipant = {
@@ -22,6 +23,7 @@ const validParticipant = {
   experience: "",
   motivation: "",
   paymentReference: "ESW-482901",
+  refundPolicyAccepted: true,
 };
 
 describe("IT JATRAA registration rules", () => {
@@ -37,14 +39,60 @@ describe("IT JATRAA registration rules", () => {
     expect(result.error?.issues[0]?.path).toEqual(["phone"]);
   });
 
-  it("requires a transaction reference and labels fees once per team", () => {
+  it("requires a transaction reference and labels event fees by registration unit", () => {
     expect(
       registrationSchema.safeParse({ ...validParticipant, paymentReference: "" }).success,
     ).toBe(false);
-    expect(formatFee(2000)).toBe("Rs. 2,000 per team");
+    expect(formatEventFee("hackathon", 2000)).toBe("Rs. 2,000 per team");
+    expect(formatEventFee("efootball", 600)).toBe("Rs. 600 per participant");
   });
 
-  it("requires a Free Fire category and accepts both BR and CS", () => {
+  it("requires acknowledgement of the Refund Policy", () => {
+    const result = registrationSchema.safeParse({
+      ...validParticipant,
+      refundPolicyAccepted: false,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.some((issue) => issue.path[0] === "refundPolicyAccepted")).toBe(
+      true,
+    );
+  });
+
+  it("allows E-Football as an individual entry only", () => {
+    expect(registrationSchema.safeParse({ ...validParticipant, event: "efootball" }).success).toBe(
+      true,
+    );
+    const teamRegistration = registrationSchema.safeParse({
+      ...validParticipant,
+      event: "efootball",
+      participationType: "team",
+      teamSize: 2,
+      teamName: "Orbit Crew",
+      teamLeaderName: "Aarav Sharma",
+      teamLeaderEmail: "aarav@example.com",
+      teamLeaderPhone: "+977 9812345678",
+      teamMemberNames: "Sita Gurung",
+    });
+    expect(teamRegistration.success).toBe(false);
+    expect(
+      teamRegistration.error?.issues.some(
+        (issue) =>
+          issue.path[0] === "participationType" &&
+          issue.message === "E-Football registration is individual only.",
+      ),
+    ).toBe(true);
+
+    const efootball = events.find((event) => event.key === "efootball");
+    expect(efootball?.description).toContain("individually");
+    expect(efootball?.highlights).toContain("Individual registration only");
+  });
+
+  it("includes the mandatory student ID rule in event regulations", () => {
+    expect(eventProtocol.join(" ")).toContain("valid College/School Identity Card (ID Card)");
+    expect(eventProtocol.join(" ")).toContain("denied entry or participation");
+  });
+
+  it("requires a valid Free Fire category", () => {
     const missingCategory = registrationSchema.safeParse({
       ...validParticipant,
       event: "freefire",
@@ -54,12 +102,20 @@ describe("IT JATRAA registration rules", () => {
       true,
     );
 
-    for (const eventOption of ["freefire_br", "freefire_cs"] as const) {
-      expect(
-        registrationSchema.safeParse({ ...validParticipant, event: "freefire", eventOption })
-          .success,
-      ).toBe(true);
-    }
+    expect(
+      registrationSchema.safeParse({
+        ...validParticipant,
+        event: "freefire",
+        eventOption: "freefire_br",
+      }).success,
+    ).toBe(true);
+    expect(
+      registrationSchema.safeParse({
+        ...validParticipant,
+        event: "freefire",
+        eventOption: "freefire_cs",
+      }).success,
+    ).toBe(true);
   });
 
   it("requires a team name and leader information for team participation", () => {
@@ -85,10 +141,11 @@ describe("IT JATRAA registration rules", () => {
       teamLeaderName: "Aarav Sharma",
       teamLeaderEmail: "aarav@example.com",
       teamLeaderPhone: "+977 9812345678",
-      teamMemberNames: Array.from(
-        { length: teamSize - 1 },
-        (_, index) => `Player ${index + 2}`,
-      ).join("\n"),
+      teamLeaderUid: "123456789",
+      teamMembers: Array.from({ length: 4 }, (_, index) => ({
+        fullName: index < teamSize - 1 ? `Player ${index + 2}` : "",
+        uid: index < teamSize - 1 ? `UID-${index + 2}` : "",
+      })),
     });
 
     expect(registrationSchema.safeParse(teamRegistration("freefire", 3)).success).toBe(false);
@@ -96,6 +153,28 @@ describe("IT JATRAA registration rules", () => {
     expect(registrationSchema.safeParse(teamRegistration("freefire", 6)).success).toBe(false);
     expect(registrationSchema.safeParse(teamRegistration("pubg", 4)).success).toBe(true);
     expect(registrationSchema.safeParse(teamRegistration("pubg", 7)).success).toBe(false);
+  });
+
+  it("uses the selected Free Fire category fee", () => {
+    expect(getSiteEventFee(defaultSiteContent, "freefire", "freefire_br")).toBe(800);
+    expect(getSiteEventFee(defaultSiteContent, "freefire", "freefire_cs")).toBe(500);
+  });
+
+  it("allows Robo Battle and rejects the removed Robo Race category", () => {
+    expect(
+      registrationSchema.safeParse({
+        ...validParticipant,
+        event: "robotics",
+        eventOption: "robo_battle",
+      }).success,
+    ).toBe(true);
+    expect(
+      registrationSchema.safeParse({
+        ...validParticipant,
+        event: "robotics",
+        eventOption: "robo_race",
+      }).success,
+    ).toBe(false);
   });
 
   it("requires one other member name per team slot beyond the leader", () => {
@@ -133,7 +212,7 @@ describe("registration CSV export", () => {
       grade: "10",
       address: "Kathmandu",
       event: "freefire",
-      event_option: "freefire_cs",
+      event_option: "freefire_br",
       participation_type: "individual",
       team_name: null,
       team_size: 1,
@@ -155,7 +234,7 @@ describe("registration CSV export", () => {
     expect(csv).toContain("TF83-ABC12345");
     expect(csv).toContain('"Aarav ""Ace"" Sharma"');
     expect(csv).toContain("Event category");
-    expect(csv).toContain("CS — Clash Squad");
+    expect(csv).toContain("BR — Battle Royale");
     expect(csv).toContain("Payment reference");
     expect(csv).toContain("ESW-482901");
   });

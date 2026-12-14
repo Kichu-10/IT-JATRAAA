@@ -460,7 +460,11 @@ function AdminPage() {
               </div>
               <section className="mt-8 grid gap-5 border-t pt-6 sm:grid-cols-2">
                 <Detail
-                  label="Payment amount (per team/entry)"
+                  label={
+                    selected.event === "efootball"
+                      ? "Payment amount (per participant)"
+                      : "Payment amount (per team/entry)"
+                  }
                   value={`Rs. ${selected.registration_fee.toLocaleString("en-IN")}`}
                 />
                 <Detail label="eSewa transaction reference" value={selected.payment_reference} />

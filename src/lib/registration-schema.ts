@@ -3,9 +3,15 @@ import { z } from "zod";
 export const eventKeys = ["hackathon", "freefire", "pubg", "efootball", "robotics"] as const;
 export type EventKey = (typeof eventKeys)[number];
 export type AdminEventKey = EventKey | "esports" | "robo_battle";
-export const eventOptionKeys = ["freefire_br", "freefire_cs", "robo_battle", "robo_race"] as const;
+export const eventOptionKeys = ["freefire_br", "freefire_cs", "robo_battle"] as const;
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
+const teamMemberSchema = z
+  .object({
+    fullName: optionalText(100),
+    uid: optionalText(50),
+  })
+  .strict();
 const phoneSchema = z
   .string()
   .trim()
@@ -27,26 +33,36 @@ export const registrationSchema = z
     teamLeaderName: optionalText(100),
     teamLeaderEmail: optionalText(255),
     teamLeaderPhone: optionalText(20),
+    teamLeaderUid: optionalText(50),
+    teamMembers: z.array(teamMemberSchema).max(10).default([]),
     teamMemberNames: optionalText(1500),
     experience: optionalText(2000),
     motivation: optionalText(2000),
     paymentReference: z.string().trim().min(4, "Enter the eSewa transaction reference.").max(100),
+    refundPolicyAccepted: z
+      .boolean()
+      .refine((accepted) => accepted, "Accept the Refund Policy to complete registration."),
   })
   .superRefine((data, ctx) => {
     if (
       data.event === "freefire" &&
-      !["freefire_br", "freefire_cs"].includes(data.eventOption ?? "")
-    ) {
-      ctx.addIssue({ code: "custom", path: ["eventOption"], message: "Choose BR or CS." });
-    }
-    if (
-      data.event === "robotics" &&
-      !["robo_battle", "robo_race"].includes(data.eventOption ?? "")
+      data.eventOption !== "freefire_br" &&
+      data.eventOption !== "freefire_cs"
     ) {
       ctx.addIssue({
         code: "custom",
         path: ["eventOption"],
-        message: "Choose Robo Battle or Robo Race.",
+        message: "Choose BR — Battle Royale or CS — Clash Squad.",
+      });
+    }
+    if (
+      data.event === "robotics" &&
+      data.eventOption !== "robo_battle"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["eventOption"],
+        message: "Choose Robo Battle.",
       });
     }
     if (data.event !== "freefire" && data.event !== "robotics" && data.eventOption) {
@@ -56,28 +72,78 @@ export const registrationSchema = z
         message: "This event does not have a category.",
       });
     }
+    if (data.event === "efootball" && data.participationType !== "individual") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["participationType"],
+        message: "E-Football registration is individual only.",
+      });
+      return;
+    }
     if (data.participationType !== "team") return;
-    if (
-      data.event === "freefire" &&
-      data.eventOption === "freefire_br" &&
-      (data.teamSize < 4 || data.teamSize > 5)
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["teamSize"],
-        message:
-          "Free Fire BR teams need 4 active players and may include 1 registered substitute.",
-      });
-    }
-    if (data.event === "pubg" && (data.teamSize < 4 || data.teamSize > 6)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["teamSize"],
-        message: "PUBG teams need 4 active players and may include up to 2 registered substitutes.",
-      });
-    }
-    if (!data.teamName?.trim())
+    if (!data.teamName?.trim()) {
       ctx.addIssue({ code: "custom", path: ["teamName"], message: "Enter your team name." });
+    }
+
+    if (data.event === "freefire" || data.event === "pubg") {
+      if (data.teamSize < 4 || data.teamSize > 5) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["teamSize"],
+          message: "Game teams need four required players and may include one optional fifth player.",
+        });
+      }
+      if (!data.teamLeaderUid?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["teamLeaderUid"],
+          message: "Enter the team leader's in-game UID.",
+        });
+      }
+      data.teamMembers.slice(0, 3).forEach((member, index) => {
+        if (!member.fullName?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["teamMembers", index, "fullName"],
+            message: `Enter Player ${index + 2}'s full name.`,
+          });
+        }
+        if (!member.uid?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["teamMembers", index, "uid"],
+            message: `Enter Player ${index + 2}'s in-game UID.`,
+          });
+        }
+      });
+      const optionalPlayer = data.teamMembers[3];
+      const hasOptionalPlayer = Boolean(
+        optionalPlayer?.fullName?.trim() || optionalPlayer?.uid?.trim(),
+      );
+      if (hasOptionalPlayer && !optionalPlayer?.fullName?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["teamMembers", 3, "fullName"],
+          message: "Enter Player 5's full name, or leave both Player 5 fields blank.",
+        });
+      }
+      if (hasOptionalPlayer && !optionalPlayer?.uid?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["teamMembers", 3, "uid"],
+          message: "Enter Player 5's UID, or leave both Player 5 fields blank.",
+        });
+      }
+      if (data.teamSize !== (hasOptionalPlayer ? 5 : 4)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["teamSize"],
+          message: "Team size must match the four required players and optional Player 5.",
+        });
+      }
+      return;
+    }
+
     if (data.teamSize < 2)
       ctx.addIssue({
         code: "custom",
@@ -111,7 +177,8 @@ export const registrationSchema = z
       });
   });
 
-export type RegistrationInput = z.infer<typeof registrationSchema>;
+export type RegistrationInput = z.input<typeof registrationSchema>;
+export type RegistrationData = z.output<typeof registrationSchema>;
 
 export function splitTeamMemberNames(value: string) {
   return value

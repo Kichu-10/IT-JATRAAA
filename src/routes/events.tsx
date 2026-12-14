@@ -9,7 +9,7 @@ import { useSiteContent } from "@/components/site-content-provider";
 export const Route = createFileRoute("/events")({
   head: () => ({ meta: [
     { title: "Events | HACKATHON, FREE FIRE & ROBOTICS | IT JATRAA" },
-    { name: "description", content: "Explore all five IT JATRAA events: Hackathon, Free Fire, PUBG, eFootball, and Robotics." },
+    { name: "description", content: "Explore five IT JATRAA events: Hackathon, Free Fire, PUBG, individual E-Football, and Robotics." },
     { property: "og:title", content: "IT JATRAA Events" },
     { property: "og:description", content: "Choose your arena: code, compete, or build and battle." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },

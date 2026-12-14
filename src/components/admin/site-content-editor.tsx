@@ -302,8 +302,8 @@ export function SiteContentEditor({
                 eSewa payment information
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                These details appear on every paid registration. Registration fees are charged once
-                per team or individual entry, not per player.
+                These details appear on every paid registration. Fees apply once per registered team
+                or individual entry, as specified for each event.
               </p>
               <div className="mt-4 grid gap-5 lg:grid-cols-2">
                 <ImageField
@@ -378,7 +378,11 @@ export function SiteContentEditor({
                     onChange={(value) => updateEvent((event) => ({ ...event, tagline: value }))}
                   />
                   <EditorInput
-                    label="Registration fee per team/entry (Rs.)"
+                    label={
+                      selectedEvent.key === "efootball"
+                        ? "Registration fee per participant (Rs.)"
+                        : "Registration fee per team/entry (Rs.)"
+                    }
                     type="number"
                     value={String(selectedEvent.fee)}
                     onChange={(value) => updateEvent((event) => ({ ...event, fee: Number(value) }))}
@@ -417,7 +421,7 @@ export function SiteContentEditor({
                         className="grid gap-4 border bg-background p-4 md:grid-cols-2"
                       >
                         <EditorInput
-                          label={`${option.value === "freefire_br" ? "BR" : option.value === "freefire_cs" ? "CS" : option.value === "robo_battle" ? "Robo Battle" : "Robo Race"} category label`}
+                          label={`${option.value === "freefire_br" ? "BR" : option.value === "freefire_cs" ? "CS" : "Robo Battle"} category label`}
                           value={option.label}
                           onChange={(value) =>
                             updateEvent((event) => ({
@@ -440,6 +444,21 @@ export function SiteContentEditor({
                             }))
                           }
                         />
+                        {selectedEvent.key === "freefire" && (
+                          <EditorInput
+                            label="Registration fee per team (Rs.)"
+                            type="number"
+                            value={String(option.fee ?? selectedEvent.fee)}
+                            onChange={(value) =>
+                              updateEvent((event) => ({
+                                ...event,
+                                options: event.options?.map((item, index) =>
+                                  index === optionIndex ? { ...item, fee: Number(value) } : item,
+                                ),
+                              }))
+                            }
+                          />
+                        )}
                       </div>
                     ))}
                   </div>

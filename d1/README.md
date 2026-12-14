@@ -9,7 +9,7 @@ Local development continues to use Cloudflare D1 through Wrangler:
 1. `npm run dev` applies the D1 migrations locally, builds the Worker, and starts Wrangler at `http://localhost:8787`.
 2. Local D1 data is stored under `.wrangler/state/`.
 
-The first successful site-content request inserts the current site defaults, including organizer details, photos, and eSewa QR URLs. Registrations use one fee per team/entry and store the submitted payment reference and screenshot.
+The first successful site-content request inserts the current site defaults, including organizer details, photos, event rules, and eSewa QR URLs. Registration fees apply once per registered team or individual entry as specified for each event; E-Football is individual-only and its fee is per participant. Registrations store the submitted payment reference and screenshot.
 
 ## Cloudflare deployment
 

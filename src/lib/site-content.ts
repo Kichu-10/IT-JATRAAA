@@ -115,6 +115,7 @@ const eventSchema = z
             value: z.enum(eventOptionKeys),
             label: text(100),
             description: text(500),
+            fee: z.number().int().min(0).max(1000000).optional(),
           })
           .strict(),
       )
@@ -128,7 +129,7 @@ const eventSchema = z
       event.key === "freefire"
         ? ["freefire_br", "freefire_cs"]
         : event.key === "robotics"
-          ? ["robo_battle", "robo_race"]
+          ? ["robo_battle"]
           : [];
     const optionValues = event.options?.map((option) => option.value) ?? [];
     if (requiredOptions.some((value) => !optionValues.includes(value))) {
@@ -181,6 +182,8 @@ export const siteContentSchema = z
           { name: "Aaryan Gautam", photoUrl: "/organizers/event-coordinator-aaryan-gautam.jpg" },
           { name: "Samir Sapkota", photoUrl: "/organizers/event-coordinator-samir-sapkota.jpg" },
           { name: "Sujit Kunwar", photoUrl: "/organizers/event-coordinator-sujit-kunwar.jpg" },
+          { name: "Binaya Khatiwoda", photoUrl: "/organizers/event-coordinator-binaya.jpg" },
+          { name: "Sambidhan", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
         ],
         treasurer: "Royam Nagila",
         treasurerPhotoUrl: "/organizers/treasurer-royam-nagila.jpg",
@@ -241,7 +244,7 @@ export const siteContentSchema = z
         robotics: z.array(ruleSectionSchema).max(20).optional(),
       })
       .strict(),
-    protocol: z.array(text(1000)).min(1).max(40),
+    protocol: z.array(text(1000)).min(1).max(50),
     schedule: z
       .array(
         z
@@ -282,6 +285,8 @@ export const defaultSiteContent: SiteContent = siteContentSchema.parse({
       { name: "Aaryan Gautam", photoUrl: "/organizers/event-coordinator-aaryan-gautam.jpg" },
       { name: "Samir Sapkota", photoUrl: "/organizers/event-coordinator-samir-sapkota.jpg" },
       { name: "Sujit Kunwar", photoUrl: "/organizers/event-coordinator-sujit-kunwar.jpg" },
+      { name: "Binaya Khatiwoda", photoUrl: "/organizers/event-coordinator-binaya.jpg" },
+      { name: "Sambidhan", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
     ],
     treasurer: "Royam Nagila",
     treasurerPhotoUrl: "/organizers/treasurer-royam-nagila.jpg",
@@ -320,4 +325,13 @@ export function getSiteEvent(content: SiteContent, key: SiteContent["events"][nu
   const event = content.events.find((item) => item.key === key);
   if (!event) throw new Error(`Site content is missing the ${key} event.`);
   return event;
+}
+
+export function getSiteEventFee(
+  content: SiteContent,
+  key: SiteContent["events"][number]["key"],
+  option?: string | null,
+) {
+  const event = getSiteEvent(content, key);
+  return event.options?.find((item) => item.value === option)?.fee ?? event.fee;
 }

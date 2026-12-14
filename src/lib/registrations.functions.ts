@@ -13,7 +13,7 @@ import {
   type PaymentStatus,
   type RegistrationStatus,
 } from "@/lib/registration-schema";
-import { getSiteEvent } from "@/lib/site-content";
+import { getSiteEventFee } from "@/lib/site-content";
 import { readSiteContent } from "@/lib/site-content-database";
 
 const maximumProofBytes = 1_000_000;
@@ -120,7 +120,7 @@ export const submitRegistration = createServerFn({ method: "POST" })
     ) {
       throw new Error("eSewa payment details are not set up yet. Please contact the organizers.");
     }
-    const registrationFee = getSiteEvent(content, data.event).fee;
+    const registrationFee = getSiteEventFee(content, data.event, data.eventOption);
     const duplicateReference = await database
       .prepare("SELECT id FROM registrations WHERE lower(payment_reference) = lower(?) LIMIT 1")
       .bind(data.paymentReference)
@@ -132,7 +132,17 @@ export const submitRegistration = createServerFn({ method: "POST" })
     const registrationId = crypto.randomUUID();
     const registrationCode = `ITJ-${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
     const createdAt = new Date().toISOString();
-    const teamMembers = isTeam ? splitTeamMemberNames(data.teamMemberNames ?? "") : [];
+    const teamMembers =
+      isTeam
+        ? data.event === "freefire" || data.event === "pubg"
+          ? [
+              data.teamLeaderName!.trim() + (data.teamLeaderUid ? ` — UID: ${data.teamLeaderUid.trim()}` : ""),
+              ...data.teamMembers
+                .filter((member) => member.fullName?.trim())
+                .map((member) => `${member.fullName!.trim()} — UID: ${member.uid!.trim()}`),
+            ]
+          : splitTeamMemberNames(data.teamMemberNames ?? "")
+        : [];
 
     let registration: { registration_code: string; event: string; full_name: string } | null;
     try {

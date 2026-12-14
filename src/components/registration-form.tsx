@@ -24,13 +24,14 @@ import { formatEventOption, type EventOption } from "@/lib/event-data";
 import { submitRegistration } from "@/lib/registrations.functions";
 import {
   registrationSchema,
+  type RegistrationData,
   type EventKey,
   type RegistrationInput,
 } from "@/lib/registration-schema";
 import { cn } from "@/lib/utils";
 import { EventRuleSections } from "@/components/event-rule-sections";
 import { useSiteContent } from "@/components/site-content-provider";
-import { getSiteEvent } from "@/lib/site-content";
+import { getSiteEvent, getSiteEventFee } from "@/lib/site-content";
 
 type Availability = { event: EventKey; is_open: boolean };
 type Success = {
@@ -50,9 +51,16 @@ const teamFields = [
   "teamLeaderName",
   "teamLeaderEmail",
   "teamLeaderPhone",
+  "teamLeaderUid",
+  "teamMembers",
   "teamMemberNames",
 ] as const;
-const finalFields = ["experience", "motivation", "paymentReference"] as const;
+const finalFields = [
+  "experience",
+  "motivation",
+  "paymentReference",
+  "refundPolicyAccepted",
+] as const;
 
 export function RegistrationForm({
   initialEvent,
@@ -63,9 +71,6 @@ export function RegistrationForm({
 }) {
   const content = useSiteContent();
   const isFreeFireRegistration = initialEvent === "freefire";
-  const steps = isFreeFireRegistration
-    ? ["Free Fire category", "Participant", "Team", "Payment & final details"]
-    : ["Participant", "Event & category", "Team", "Payment & final details"];
   const stepFields = isFreeFireRegistration
     ? ([["eventOption"] as const, participantFields, teamFields, finalFields] as const)
     : ([participantFields, eventFields, teamFields, finalFields] as const);
@@ -73,8 +78,10 @@ export function RegistrationForm({
   const [success, setSuccess] = useState<Success | null>(null);
   const [serverError, setServerError] = useState("");
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
+  const [teamLogoDataUrl, setTeamLogoDataUrl] = useState<string | null>(null);
+  const [teamLogoFileName, setTeamLogoFileName] = useState("");
   const submit = useServerFn(submitRegistration);
-  const form = useForm<RegistrationInput>({
+  const form = useForm<RegistrationInput, unknown, RegistrationData>({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
       fullName: "",
@@ -90,17 +97,30 @@ export function RegistrationForm({
       teamLeaderName: "",
       teamLeaderEmail: "",
       teamLeaderPhone: "",
+      teamLeaderUid: "",
+      teamMembers: Array.from({ length: 4 }, () => ({ fullName: "", uid: "" })),
       teamMemberNames: "",
       experience: "",
       motivation: "",
       paymentReference: "",
+      refundPolicyAccepted: false,
     },
   });
   const { register, handleSubmit, watch, setValue, trigger, formState } = form;
   const participationType = watch("participationType");
   const selectedEvent = watch("event");
   const selectedEventOption = watch("eventOption");
+  const hasGameRoster = selectedEvent === "freefire" || selectedEvent === "pubg";
+  const allStepLabels = isFreeFireRegistration
+    ? ["Free Fire category", "Participant", "Team", "Payment & final details"]
+    : ["Participant", "Event & category", "Team", "Payment & final details"];
+  const visibleStepIndices =
+    selectedEvent === "efootball" && !isFreeFireRegistration ? [0, 1, 3] : [0, 1, 2, 3];
+  const steps = visibleStepIndices.map((index) => allStepLabels[index]!);
+  const currentStepPosition = visibleStepIndices.indexOf(step);
+  const previousStep = visibleStepIndices[Math.max(0, currentStepPosition - 1)]!;
   const selectedEventInfo = getSiteEvent(content, selectedEvent);
+  const selectedFee = getSiteEventFee(content, selectedEvent, selectedEventOption);
   const teamSize = watch("teamSize");
   const paymentRecipients = [
     {
@@ -118,21 +138,23 @@ export function RegistrationForm({
     paymentRecipients.every((recipient) => recipient.qrUrl && recipient.name && recipient.phone),
   );
   const teamSizeLimits =
-    selectedEvent === "freefire" && selectedEventOption === "freefire_br"
-      ? { min: 4, max: 5, note: "Four active players plus one optional registered substitute." }
-      : selectedEvent === "pubg"
-        ? { min: 4, max: 6, note: "Four active players plus up to two registered substitutes." }
-        : { min: 2, max: 10, note: "Follow the roster limit published for your selected event." };
+    hasGameRoster
+      ? { min: 4, max: 5, note: "Four required players; Player 5 is optional." }
+      : { min: 2, max: 10, note: "Follow the roster limit published for your selected event." };
 
   async function nextStep() {
     const valid = await trigger([...stepFields[step]!]);
     if (valid) {
       setServerError("");
-      setStep((value) => Math.min(value + 1, steps.length - 1));
+      setStep((value) =>
+        value === 1 && selectedEvent === "efootball" && !isFreeFireRegistration
+          ? 3
+          : Math.min(value + 1, visibleStepIndices[visibleStepIndices.length - 1]!),
+      );
     }
   }
 
-  async function onSubmit(data: RegistrationInput) {
+  async function onSubmit(data: RegistrationData) {
     setServerError("");
     if (!paymentReady) {
       setServerError("eSewa payment details are not set up yet. Please contact the organizers.");
@@ -144,7 +166,13 @@ export function RegistrationForm({
     }
     try {
       const paymentProofDataUrl = await readFileAsDataUrl(paymentProofFile);
-      const result = await submit({ data: { ...data, paymentProofDataUrl } });
+      const result = await submit({
+        data: {
+          ...data,
+          paymentProofDataUrl,
+          ...(teamLogoDataUrl ? { teamLogoDataUrl } : {}),
+        },
+      });
       setSuccess(result);
     } catch (error) {
       setServerError(
@@ -159,6 +187,8 @@ export function RegistrationForm({
     setStep(0);
     setServerError("");
     setPaymentProofFile(null);
+    setTeamLogoDataUrl(null);
+    setTeamLogoFileName("");
   }
 
   if (success) {
@@ -180,7 +210,8 @@ export function RegistrationForm({
           place.
         </p>
         <p className="mt-4 font-display text-lg font-bold uppercase">
-          Team/entry fee: Rs. {success.registrationFee.toLocaleString("en-IN")}
+          {success.event === "efootball" ? "Individual entry fee" : "Team/entry fee"}: Rs.{" "}
+          {success.registrationFee.toLocaleString("en-IN")}
         </p>
         <div className="mx-auto mt-8 max-w-md border-2 border-dashed border-paper-foreground/30 bg-paper-foreground/5 p-6">
           <p className="font-display text-sm font-bold uppercase tracking-widest opacity-60">
@@ -203,29 +234,37 @@ export function RegistrationForm({
 
   return (
     <div id="registration-card" className="mt-12 border bg-card shadow-poster">
-      <div className="grid grid-cols-2 border-b sm:grid-cols-4">
-        {steps.map((label, index) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => {
-              if (index < step) setStep(index);
-            }}
-            className={cn(
-              "relative px-2 py-5 text-center font-display text-xs font-bold uppercase tracking-wider sm:text-sm",
-              index === step
-                ? "bg-primary text-primary-foreground"
-                : index < step
-                  ? "text-primary"
-                  : "text-muted-foreground",
-            )}
-          >
-            <span className="mr-1">
-              {index < step ? <Check className="mr-1 inline size-4" /> : `0${index + 1}.`}
-            </span>
-            {label}
-          </button>
-        ))}
+      <div
+        className={cn(
+          "grid border-b",
+          steps.length === 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4",
+        )}
+      >
+        {steps.map((label, index) => {
+          const stepIndex = visibleStepIndices[index]!;
+          return (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                if (stepIndex < step) setStep(stepIndex);
+              }}
+              className={cn(
+                "relative px-2 py-5 text-center font-display text-xs font-bold uppercase tracking-wider sm:text-sm",
+                stepIndex === step
+                  ? "bg-primary text-primary-foreground"
+                  : stepIndex < step
+                    ? "text-primary"
+                    : "text-muted-foreground",
+              )}
+            >
+              <span className="mr-1">
+                {stepIndex < step ? <Check className="mr-1 inline size-4" /> : `0${index + 1}.`}
+              </span>
+              {label}
+            </button>
+          );
+        })}
       </div>
       <form onSubmit={handleSubmit(onSubmit)} className="p-5 sm:p-8 md:p-10">
         {serverError && (
@@ -248,8 +287,8 @@ export function RegistrationForm({
               <section>
                 <FormHeading
                   number="01"
-                  title="Choose your Free Fire mode"
-                  subtitle="Pick BR or CS first. You can enter participant and team details next."
+                  title="Choose your Free Fire category"
+                  subtitle="Choose BR — Battle Royale or CS — Clash Squad, then enter participant and team details."
                 />
                 {selectedEventInfo.options && (
                   <CategoryPicker
@@ -352,6 +391,10 @@ export function RegistrationForm({
                           onClick={() => {
                             setValue("event", event.key, { shouldValidate: true });
                             setValue("eventOption", null, { shouldValidate: true });
+                            if (event.key === "efootball") {
+                              setValue("participationType", "individual");
+                              setValue("teamSize", 1);
+                            }
                           }}
                           className={cn(
                             "relative border p-5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45",
@@ -394,7 +437,7 @@ export function RegistrationForm({
               </section>
             )}
 
-            {step === 2 && (
+            {step === 2 && selectedEvent !== "efootball" && (
               <section>
                 <FormHeading
                   number="03"
@@ -436,7 +479,7 @@ export function RegistrationForm({
                       type="button"
                       onClick={() => {
                         setValue("participationType", "team");
-                        setValue("teamSize", 2);
+                        setValue("teamSize", hasGameRoster ? 4 : 2);
                       }}
                       className={cn(
                         "flex items-center gap-4 border p-5 text-left",
@@ -518,18 +561,65 @@ export function RegistrationForm({
                             {...register("teamLeaderPhone")}
                           />
                         </Field>
-                        <Field
-                          label="Other team member names — one per line"
-                          error={formState.errors.teamMemberNames?.message}
-                        >
-                          <Textarea
-                            className="min-h-28"
-                            placeholder={
-                              teamSize === 2 ? "One other member's name" : "One name per line"
-                            }
-                            {...register("teamMemberNames")}
-                          />
-                        </Field>
+                        {hasGameRoster ? (
+                          <>
+                            <Field
+                              label="Team leader in-game UID"
+                              error={formState.errors.teamLeaderUid?.message}
+                            >
+                              <Input
+                                className="h-12"
+                                placeholder="Leader UID"
+                                {...register("teamLeaderUid")}
+                              />
+                            </Field>
+                            {[0, 1, 2, 3].map((index) => {
+                              const memberNumber = index + 2;
+                              const isOptional = index === 3;
+                              const nameError =
+                                formState.errors.teamMembers?.[index]?.fullName?.message;
+                              const uidError = formState.errors.teamMembers?.[index]?.uid?.message;
+                              return (
+                                <div
+                                  key={memberNumber}
+                                  className="grid gap-3 rounded-sm border border-border/70 p-4 sm:col-span-2 sm:grid-cols-2"
+                                >
+                                  <p className="sm:col-span-2 text-xs font-bold uppercase text-primary">
+                                    Player {memberNumber}
+                                    {isOptional ? " — Optional" : " — Required"}
+                                  </p>
+                                  <Field label="Full name" error={nameError}>
+                                    <Input
+                                      className="h-12"
+                                      placeholder={`Player ${memberNumber} full name`}
+                                      {...register(`teamMembers.${index}.fullName`)}
+                                    />
+                                  </Field>
+                                  <Field label="In-game UID" error={uidError}>
+                                    <Input
+                                      className="h-12"
+                                      placeholder={`Player ${memberNumber} UID`}
+                                      {...register(`teamMembers.${index}.uid`)}
+                                    />
+                                  </Field>
+                                </div>
+                              );
+                            })}
+                          </>
+                        ) : (
+                          <Field
+                            label="Other team member names — one per line"
+                            error={formState.errors.teamMemberNames?.message}
+                          >
+                            <Textarea
+                              className="min-h-28"
+                              placeholder={
+                                teamSize === 2 ? "One other member's name" : "One name per line"
+                              }
+                              {...register("teamMemberNames")}
+                            />
+                          </Field>
+                        )}
                       </div>
                     </motion.div>
                   )}
@@ -540,9 +630,13 @@ export function RegistrationForm({
             {step === 3 && (
               <section>
                 <FormHeading
-                  number="04"
+                  number={selectedEvent === "efootball" ? "03" : "04"}
                   title="Payment & final details"
-                  subtitle="Pay one fixed fee for the whole team or individual entry, then submit your proof for organizer verification."
+                  subtitle={
+                    selectedEvent === "efootball"
+                      ? "Pay the individual registration fee and submit your proof for organizer verification."
+                      : "Pay the event registration fee and submit your proof for organizer verification."
+                  }
                 />
                 <div className="space-y-6">
                   <div className="grid gap-6 border bg-background p-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -552,11 +646,13 @@ export function RegistrationForm({
                         {selectedEventInfo.title}
                       </p>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        One fee covers this entire registration; the amount is not multiplied by the
-                        number of players.
+                        {selectedEvent === "efootball"
+                          ? "E-Football is individual-only; this fee is for one participant."
+                          : "One fee covers this registered team or individual entry; it is not multiplied by the number of players."}
                       </p>
                       <p className="mt-4 font-display text-2xl font-black text-primary">
-                        Rs. {selectedEventInfo.fee.toLocaleString("en-IN")} total
+                        Rs. {selectedFee.toLocaleString("en-IN")}{" "}
+                        {selectedEvent === "efootball" ? "per participant" : "total"}
                       </p>
                       <p className="mt-4 text-sm leading-relaxed">{content.payment.instructions}</p>
                     </div>
@@ -684,12 +780,58 @@ export function RegistrationForm({
                     </p>
                     <p className="mt-2">
                       By submitting, you confirm that the details provided are accurate and that
-                      this payment is for the full team/entry.
+                      this payment covers{" "}
+                      {selectedEvent === "efootball"
+                        ? "your individual entry"
+                        : participationType === "team"
+                          ? "your full team"
+                          : "your individual entry"}
+                      .
                     </p>
                   </div>{" "}
+                  <section className="border bg-background p-5 sm:p-6">
+                    <h3 className="font-display text-xl font-black uppercase italic">
+                      Refund Policy
+                    </h3>
+                    <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+                      <li>
+                        All registration fees are strictly non-refundable once registration and
+                        payment have been successfully completed.
+                      </li>
+                      <li>
+                        No refund will be provided if a participant cannot attend for personal
+                        reasons, scheduling conflicts, travel difficulties, or any other individual
+                        circumstance. Voluntary withdrawals and failure to attend are not eligible
+                        for refunds.
+                      </li>
+                      <li>
+                        Registration fees may not be transferred to another participant or team
+                        without prior written approval from the Organizing Committee.
+                      </li>
+                      <li>
+                        If the Organizing Committee cancels or postpones the event, or makes
+                        significant changes, any refund or alternative arrangements will be
+                        communicated separately, subject to applicable laws and regulations.
+                      </li>
+                    </ul>
+                    <p className="mt-4 text-sm font-medium">
+                      Completing registration and payment means you accept this Refund Policy.
+                    </p>
+                    <label className="mt-4 flex cursor-pointer items-start gap-3 border-t pt-4 text-sm font-semibold">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-4 accent-primary"
+                        {...register("refundPolicyAccepted")}
+                      />
+                      <span>
+                        I have read and accept the Refund Policy.
+                        <FieldError message={formState.errors.refundPolicyAccepted?.message} />
+                      </span>
+                    </label>
+                  </section>
                   <details className="border bg-background p-5">
                     <summary className="cursor-pointer font-display font-bold uppercase">
-                      Local rules & event protocol
+                      Rules & Regulations
                     </summary>
                     <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed">
                       {content.protocol.map((rule) => (
@@ -721,12 +863,12 @@ export function RegistrationForm({
           <Button
             type="button"
             variant="ghost"
-            onClick={() => setStep((value) => Math.max(0, value - 1))}
+            onClick={() => setStep(previousStep)}
             disabled={step === 0 || formState.isSubmitting}
           >
             <ArrowLeft /> Back
           </Button>
-          {step < 3 ? (
+          {step < visibleStepIndices[visibleStepIndices.length - 1]! ? (
             <Button key="next" type="button" variant="hero" size="lg" onClick={nextStep}>
               Continue <ArrowRight />
             </Button>

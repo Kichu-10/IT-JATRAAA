@@ -1,9 +1,10 @@
 import type { AdminEventKey, EventKey } from "@/lib/registration-schema";
 
 export type EventOption = {
-  value: "freefire_br" | "freefire_cs" | "robo_battle" | "robo_race";
+  value: "freefire_br" | "freefire_cs" | "robo_battle";
   label: string;
   description: string;
+  fee?: number | undefined;
 };
 
 export type EventRuleSection = {
@@ -55,25 +56,28 @@ export const events = [
     key: "freefire",
     title: "FREE FIRE",
     tagline: "Free Fire",
-    description: "Choose BR or CS, then register to compete in that Free Fire mode.",
+    description: "Choose BR — Battle Royale or CS — Clash Squad and compete in your selected mode.",
     image: "/events/freefire.png",
     number: "02",
     fee: 800,
     highlights: [
-      "Choose BR or CS when registering",
-      "Compete in your selected Free Fire mode",
+      "BR — Battle Royale squad competition",
+      "CS — Clash Squad competition",
+      "Four required players and one optional fifth player",
       "Final match details announced by organizers",
     ],
     options: [
       {
         value: "freefire_br",
         label: "BR — Battle Royale",
-        description: "Squad survival across the selected map rotation.",
+        description: "Squad survival across the selected map rotation. Rs. 800 per team.",
+        fee: 800,
       },
       {
         value: "freefire_cs",
         label: "CS — Clash Squad",
-        description: "Round-based squad matches; settings announced by organizers.",
+        description: "Compete in Clash Squad mode. Rs. 500 per team.",
+        fee: 500,
       },
     ],
   },
@@ -96,11 +100,12 @@ export const events = [
     key: "efootball",
     title: "EFOOTBALL",
     tagline: "eFootball",
-    description: "Face an opponent in a head-to-head eFootball match.",
+    description: "Compete individually in a head-to-head eFootball match.",
     image: "/events/efootball.png",
     number: "04",
     fee: 600,
     highlights: [
+      "Individual registration only",
       "Head-to-head competition",
       "Skill, tactics, and composure",
       "Match format announced by organizers",
@@ -110,12 +115,12 @@ export const events = [
     key: "robotics",
     title: "ROBOTICS",
     tagline: "ROBOTICS",
-    description: "Choose Robo Battle or Robo Race and test your engineering skills.",
+    description: "Build a safety-checked robot and compete in the Robo Battle arena.",
     image: "/events/robotics.png",
     number: "05",
     fee: 2000,
     highlights: [
-      "Choose Robo Battle or Robo Race",
+      "Robo Battle arena competition",
       "Apply practical engineering skills",
       "Compete in a live robotics showdown",
     ],
@@ -124,11 +129,6 @@ export const events = [
         value: "robo_battle",
         label: "Robo Battle",
         description: "Build a safety-checked bot for a judged arena match.",
-      },
-      {
-        value: "robo_race",
-        label: "Robo Race",
-        description: "Build a custom bot to complete the obstacle course.",
       },
     ],
   },
@@ -167,14 +167,15 @@ export function formatEventOption(value: string | null | undefined) {
     freefire_br: "BR — Battle Royale",
     freefire_cs: "CS — Clash Squad",
     robo_battle: "Robo Battle",
-    robo_race: "Robo Race",
   };
   return value ? (labels[value] ?? value) : "—";
 }
 
 export const eventProtocol = [
   "Check in with your registration details and follow the event schedule shared by organizers.",
-  "Only registered participants may compete; ask organizers before making any roster changes.",
+  "Every participant must bring and carry a valid College/School Identity Card (ID Card) throughout IT Jatra 2083.",
+  "Present your ID card during registration verification or whenever requested by the Organizing Committee. Participants without valid identification may be denied entry or participation until their student identity is verified.",
+  "Only registered participants may compete; any change to a registration must be approved by organizers.",
   "Play fairly and respectfully. Cheating, harassment, or disruption may result in disqualification.",
   "Follow venue safety instructions, keep the space tidy, and report technical issues to staff.",
   "Final match formats, scoring, equipment, and local event rules will be confirmed by organizers.",
@@ -210,20 +211,79 @@ export const eventRules: Partial<Record<AdminEventKey, EventRuleSection[]>> = {
   freefire: [
     mobileEsportsRules,
     {
+      title: "Free Fire BR · 1. Team Requirements",
+      rules: [
+        "Each team must consist of exactly four main players. One substitute player is allowed as an optional fifth player.",
+        "Every team must appoint one Team Captain.",
+        "All players must have valid Free Fire accounts and may not register for multiple teams.",
+        "Team names must be appropriate and must not contain offensive language.",
+      ],
+    },
+    {
+      title: "Free Fire BR · 2. Registration Details",
+      rules: [
+        "Submit the team name and team logo.",
+        "Submit the Team Captain's full name and contact number.",
+        "Submit the full name and Free Fire UID for each of the four main players.",
+        "If registering a substitute, submit their name and Free Fire UID.",
+        "Submit the college or institution name.",
+      ],
+    },
+    {
+      title: "Free Fire BR · 3. Registration Conditions",
+      rules: [
+        "Complete registration before the official deadline. Incomplete or incorrect details may result in rejection.",
+        "Once registration is confirmed, player changes require approval from the organizing committee.",
+        "Registration fees are non-refundable once paid.",
+        "Only successfully registered teams may participate. The organizing committee may verify player identities.",
+      ],
+    },
+    {
+      title: "Free Fire BR · 4. Reporting & Attendance",
+      rules: [
+        "All registered players must report to the venue before their assigned reporting time.",
+        "Players must bring a valid college/school ID card or another accepted identity document.",
+        "Late teams may face penalties or disqualification.",
+        "All players must attend the tournament briefing and follow organizer-assigned seating.",
+      ],
+    },
+    {
+      title: "Free Fire BR · 5. Device & Account Requirements",
+      rules: [
+        "Players must bring their own smartphones and use their registered Free Fire accounts.",
+        "Emulators, hacks, scripts, and modified applications are prohibited.",
+        "Players are responsible for internet connectivity and device readiness, subject to LAN arrangements announced by organizers.",
+        "Players must ensure their game is updated before arriving.",
+      ],
+    },
+    {
+      title: "Free Fire BR · 6. Team Responsibility",
+      rules: [
+        "The Team Captain is the team's official representative and must handle communications with organizers.",
+        "Teams are responsible for their members' conduct.",
+        "Cheating, account sharing, or intentional misconduct may result in team disqualification.",
+        "The Head Referee and Organizing Committee have final authority over tournament disputes.",
+      ],
+    },
+    {
+      title: "Free Fire BR · 7. Declaration",
+      rules: [
+        "By registering, every team agrees to follow the official IT Jatra Mania 2083 tournament rules. Failure to comply may result in warnings, penalties, or disqualification.",
+        "Organized by Orbit College & IT Club of Orbit.",
+      ],
+    },
+    {
+      title: "Free Fire BR · Registration Contacts",
+      rules: ["Binaya Khatiwoda — WhatsApp: 9764667410.", "Royam Nagila — WhatsApp: 9703907559."],
+    },
+    {
       title: "BR — Battle Royale squad",
       rules: [
-        "Register four active squad members; one substitute may be registered if allowed by the event roster.",
+        "Register four required squad members; a fifth player is optional. Provide the in-game UID for every registered player.",
         "Expected map pool: Bermuda, Purgatory, and Kalahari. Organizers may announce Alpine or Nexterra for some rounds.",
         "Any minimum account level will be announced by organizers before registration closes.",
         "Scoring: 1 point per elimination; placement points are 1st 12, 2nd 9, 3rd 8, 4th 7, 5th 6, 6th 5, 7th 4, 8th 3, 9th 2, 10th 1, and 11th–12th 0.",
         "Tie-break order: total Booyahs, total eliminations, then best placement in the final match.",
-      ],
-    },
-    {
-      title: "CS — Clash Squad",
-      rules: [
-        "Register only for the CS category if you intend to play Clash Squad.",
-        "Squad limits, maps, round settings, and match format will be published by organizers before play.",
       ],
     },
   ],
@@ -232,7 +292,7 @@ export const eventRules: Partial<Record<AdminEventKey, EventRuleSection[]>> = {
     {
       title: "Squad & map order",
       rules: [
-        "Register four active squad members; one or two substitutes may be included if allowed by the event roster.",
+        "Register four required squad members; a fifth player is optional. Provide the in-game UID for every registered player.",
         "The existing six-map sequence remains unchanged and is used in both selection and final stages.",
       ],
     },
@@ -266,46 +326,159 @@ export const eventRules: Partial<Record<AdminEventKey, EventRuleSection[]>> = {
   ],
   robotics: [
     {
-      title: "Robo Battle · build & safety",
+      title: "RoboBattle 2083 · Official Rules & Organizer",
+      rules: ["Organized by IT Club of Orbit & Orbit College, Bh-5."],
+    },
+    {
+      title: "RoboBattle 2083 · 1.1 Weight Limit",
       rules: [
-        "Use the weight class and starting-box dimensions published by organizers. Example classes such as 8 kg, 15 kg, or 30 kg are not final limits unless confirmed.",
-        "Bots must be team-built; ready-made commercial RC toys are not allowed.",
-        "A visible, accessible master kill switch is required. Wireless bots must stop drive and weapon functions if the controller loses signal.",
-        "Secure and protect batteries. Swollen or damaged LiPo batteries are not allowed.",
+        "Minimum robot weight is 5 kg; maximum weight is 6 kg, with a 100 g tolerance.",
+        "The maximum permitted weight including all onboard components is 6.1 kg.",
+        "Robots exceeding the permitted weight may be disqualified unless approved by the technical committee.",
       ],
     },
     {
-      title: "Robo Battle · weapons & matches",
+      title: "RoboBattle 2083 · 1.2 Size Limit",
       rules: [
-        "Spinners, flippers, lifters, hammers, crushers, and wedges are allowed, subject to the event safety inspection.",
-        "Flames, explosives, liquids, corrosives, nets or entanglers, glue, smoke devices, and signal jammers/EMPs are prohibited.",
-        "Active weapons need a physical safety lock outside the arena. Matches use a closed safety arena.",
-        "Expected round length is 2–3 minutes; the final duration is set by organizers. No controlled movement for 10 seconds may count as a knockout.",
-        "Pinning or lifting is limited to the referee's announced time limit (typically 10–15 seconds). If time expires, judges assess damage, aggression, and control.",
+        "Standard robot dimensions are 30 cm × 30 cm. Maximum permitted dimensions with tolerance are 30.7 cm × 30.7 cm.",
+        "Dimensions include all attachments, weapons, wheels, and external components.",
+        "Robots must fit within the official measurement frame during inspection.",
       ],
     },
     {
-      title: "Robo Race · build & track",
+      title: "RoboBattle 2083 · 1.3 Construction",
       rules: [
-        "Final size and weight limits are set by organizers. A 30 × 30 × 30 cm and 3–5 kg range is a provisional guide only.",
-        "Use onboard DC power only; the final voltage limit is announced by organizers (the provided guide is 12–24 V). External AC supplies are prohibited.",
-        "Wired or wireless control is allowed; avoid frequency interference. Custom chassis are required; toy RC cars and preassembled kits are not allowed.",
-        "Complete the obstacle course as quickly as possible. Runs may be solo timed trials or 1-on-1; all wheels and chassis must remain within track boundaries.",
+        "Robots must be remotely controlled or operate through an approved control system.",
+        "Robots must be mechanically stable and securely assembled; loose components and exposed wiring must be secured.",
+        "Teams must ensure their robots can operate safely inside the arena.",
       ],
     },
     {
-      title: "Robo Race · penalties",
+      title: "RoboBattle 2083 · 2. Team Requirements",
       rules: [
-        "Touching, flipping, or repositioning your bot incurs a time penalty (typically 10–15 seconds per touch).",
-        "After leaving the track, restart from the previous checkpoint and take the announced time penalty.",
-        "Skipping obstacles may cause a major time penalty or disqualification. Intentionally damaging the track or obstacles is disqualifying.",
+        "Each team must consist of registered participants. Only registered team members may operate or handle their robot.",
+        "Each team must nominate one primary operator.",
+        "Teams must bring their own robots, controllers, batteries, chargers, and required equipment.",
+        "Participants must carry valid college/school identification cards and follow instructions from organizers and technical officials.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 3. Permitted Robot Systems",
+      rules: [
+        "Pushing and lifting mechanisms, wedge-based robots, rotating and spinning mechanisms, and flipping mechanisms are permitted, subject to technical inspection.",
+        "Pneumatic or hydraulic mechanisms require prior approval.",
+        "Other innovative mechanical combat mechanisms require technical committee approval.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 4. Prohibited Weapons & Systems",
+      rules: [
+        "Firearms, bullets, and projectile-launching weapons are prohibited.",
+        "Explosives, fireworks, and pyrotechnics are prohibited.",
+        "Chemical, biological, toxic, and liquid-based weapons, including corrosive substances, are prohibited.",
+        "Flame-throwing and other fire-based weapons, electrical shock weapons, and radio-frequency jamming devices are prohibited.",
+        "Any weapon or mechanism designed to damage the arena or endanger people, and any unapproved high-pressure system, is prohibited.",
+        "The technical committee may reject any unsafe weapon or mechanism.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 5. Battery & Electrical Safety",
+      rules: [
+        "Batteries must be securely mounted inside the robot. Damaged, swollen, or leaking batteries are prohibited.",
+        "All electrical connections must be properly insulated.",
+        "An accessible master power switch and an emergency power-disconnection mechanism are mandatory.",
+        "Batteries must be disconnected before servicing or repairing the robot.",
+        "Charging is allowed only in designated areas; unattended battery charging is strictly prohibited.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 6. Arena & Match Regulations",
+      rules: [
+        "Matches take place inside the designated RoboBattle arena. Only authorized officials and operators may enter restricted areas.",
+        "Participants must operate robots from assigned pilot stations.",
+        "Robots must not intentionally damage the arena, and teams must not physically interfere with an opponent's robot.",
+        "Once a match begins, no team member may touch or manually control the robot.",
+        "Organizers will announce match duration and tournament format before competition. The referee's decision is final during match proceedings.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 7. Match Rules",
+      rules: [
+        "Both robots must pass technical inspection before entering the arena. A match begins only after the referee's signal.",
+        "Robots must remain within arena boundaries.",
+        "A robot that becomes immobilized, cannot move, or does not respond for the period specified by the referee may be declared unable to continue.",
+        "A robot that exits the arena or becomes unable to continue may lose the match.",
+        "Deliberate interference with an opponent's controller or communication system is prohibited.",
+        "Matches may be stopped immediately if a safety hazard occurs.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 8. Winning Criteria",
+      rules: [
+        "A match may be decided by knockout (immobilization), ring-out or arena-boundary elimination where applicable, referee decision, or points-based judging if time expires.",
+        "Judges may consider effective aggression, control and maneuverability, damage inflicted, defensive performance, and overall combat effectiveness.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 9. Technical Inspection",
+      rules: [
+        "Every robot must pass weight, dimension, mechanical safety, battery and electrical, wireless communication, and weapon/mechanism safety inspections before competing.",
+        "The technical committee may reject unsafe robots, request modifications, reinspect robots, and disqualify robots that fail requirements.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 10. Repair & Maintenance",
+      rules: [
+        "Teams may repair robots between matches within the time allocated by organizers.",
+        "Replacement components must comply with the same technical requirements.",
+        "Unauthorized modifications after technical inspection are prohibited. Major modifications may require another inspection.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 11. Disqualification",
+      rules: [
+        "Disqualification may result from violating weight or dimension restrictions, using prohibited weapons or mechanisms, or deliberately damaging the arena.",
+        "Interfering with another team's robot, violating safety instructions, or using unauthorized operators may result in disqualification.",
+        "Misconduct, cheating, unsportsmanlike behavior, or refusing official instructions may result in disqualification.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 12. Safety & Discipline",
+      rules: [
+        "Participants must maintain proper conduct throughout the event and must not cross safety barriers without authorization.",
+        "Robots must remain powered off outside authorized testing and competition periods and may be activated only in designated testing zones.",
+        "Organizers may suspend any match if an unsafe situation develops.",
+        "Participants are responsible for safe handling and transportation of their robots.",
+      ],
+    },
+    {
+      title: "RoboBattle 2083 · 13. Final Authority",
+      rules: [
+        "The technical committee and appointed referees have final authority over technical compliance and match decisions.",
+        "Organizers may modify match schedules, formats, and procedures for safety or event management. Any situation not covered by these rules will be decided by the organizing and technical committees.",
+        "By registering for RoboBattle 2083, all participants agree to comply with these rules and regulations.",
       ],
     },
   ],
 };
 
-export function formatFee(fee: number) {
-  return `Rs. ${fee.toLocaleString("en-IN")} per team`;
+export function formatEventFee(event: EventKey, fee: number) {
+  const unit = event === "efootball" ? "per participant" : "per team";
+  return `Rs. ${fee.toLocaleString("en-IN")} ${unit}`;
+}
+
+export function formatEventPricing(
+  event: EventKey,
+  fee: number,
+  options?: EventOption[],
+) {
+  if (event !== "freefire" || !options?.length) return formatEventFee(event, fee);
+  return options
+    .map((option) => {
+      const optionFee = option.fee ?? fee;
+      return `${formatEventOption(option.value)}: ${formatEventFee(event, optionFee)}`;
+    })
+    .join(" · ");
 }
 
 export const pubgMatchPlan = ["RONDO", "ERANGEL", "ERANGEL", "ERANGEL", "MIRAMAR", "MIRAMAR"];

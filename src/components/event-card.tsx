@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, Check, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
-import { formatFee } from "@/lib/event-data";
+import { formatEventPricing } from "@/lib/event-data";
 import type { EventKey } from "@/lib/registration-schema";
 import type { SiteContent } from "@/lib/site-content";
 import { useSiteContent } from "@/components/site-content-provider";
@@ -31,7 +31,7 @@ export function EventCard({ event, index = 0 }: { event: SiteContent["events"][n
         </div>
         <div className="flex flex-1 flex-col px-2 pb-2 pt-5">
           <p className="font-brush text-lg text-primary">{event.tagline}</p>
-          <p className="mt-2 font-display text-xl font-black uppercase italic">{formatFee(event.fee)}</p>
+          <p className="mt-2 font-display text-xl font-black uppercase italic">{formatEventPricing(event.key, event.fee, event.options)}</p>
           <p className="mt-3 flex-1 leading-relaxed text-muted-foreground">{event.description}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>Learn more</Button>
@@ -57,7 +57,7 @@ export function EventCard({ event, index = 0 }: { event: SiteContent["events"][n
               <p className="font-display text-sm font-bold uppercase tracking-[0.2em] text-primary">Event {event.number} · Event brief</p>
               <h3 id={`event-${event.key}`} className="mt-2 font-display text-5xl font-black italic md:text-7xl">{event.title}</h3>
               <p className="mt-6 text-lg leading-relaxed">{event.description}</p>
-              <p className="mt-5 inline-flex bg-primary px-4 py-2 font-display text-lg font-black uppercase italic text-primary-foreground">{formatFee(event.fee)}</p>
+              <p className="mt-5 inline-flex bg-primary px-4 py-2 font-display text-lg font-black uppercase italic text-primary-foreground">{formatEventPricing(event.key, event.fee, event.options)}</p>
               <div className="mt-7 space-y-3">
                 {event.highlights.map((highlight) => <p key={highlight} className="flex items-center gap-3 font-semibold"><Check className="size-5 shrink-0 text-primary" />{highlight}</p>)}
               </div>
@@ -69,7 +69,7 @@ export function EventCard({ event, index = 0 }: { event: SiteContent["events"][n
                 </section>
               )}
               <section className="mt-7 border-t border-paper-foreground/20 pt-6">
-                <h4 className="font-display text-xl font-black uppercase italic">Local rules & event protocol</h4>
+                <h4 className="font-display text-xl font-black uppercase italic">Rules & Regulations</h4>
                 <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed">
                   {content.protocol.map((rule) => <li key={rule}>{rule}</li>)}
                 </ul>

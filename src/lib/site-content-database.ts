@@ -6,7 +6,7 @@ type SiteContentRow = {
   updated_at: string;
 };
 
-function upgradeLegacyPoushDates(content: SiteContent): SiteContent | null {
+function upgradeLegacyPoushDates(content: SiteContent) {
   if (content.brand.dateEnglish !== "Poush 09–12") return null;
 
   return {
@@ -23,6 +23,145 @@ function upgradeLegacyPoushDates(content: SiteContent): SiteContent | null {
     schedule: content.schedule.slice(0, 2),
   };
 }
+
+function ensureCurrentEventRequirements(content: SiteContent): SiteContent {
+  const requiredIdRules = defaultSiteContent.protocol.filter((rule) =>
+    /Identity Card|registration verification/i.test(rule),
+  );
+  const protocol = content.protocol.map((rule) =>
+    rule ===
+    "Only registered participants may compete; ask organizers before making any roster changes."
+      ? "Only registered participants may compete; any change to a registration must be approved by organizers."
+      : rule,
+  );
+  if (!protocol.some((rule) => /valid College\/School Identity Card/i.test(rule))) {
+    protocol.push(requiredIdRules[0]!);
+  }
+  if (
+    !protocol.some((rule) => /registration verification/i.test(rule) && /denied entry/i.test(rule))
+  ) {
+    protocol.push(requiredIdRules[1]!);
+  }
+
+  const events = content.events.map((event) => {
+    if (event.key === "efootball") {
+      return {
+        ...event,
+        description: /individual/i.test(event.description)
+          ? event.description
+          : `${event.description} Individual participation only.`,
+        highlights: event.highlights.some((highlight) =>
+          /individual registration only/i.test(highlight),
+        )
+          ? event.highlights
+          : [...event.highlights, "Individual registration only"],
+      };
+    }
+    if (event.key === "freefire") {
+      const currentFreeFire = defaultSiteContent.events.find((item) => item.key === "freefire")!;
+      const highlights = event.highlights.filter(
+        (highlight) => !/selected Free Fire mode/i.test(highlight),
+      );
+      const missingHighlights =
+        currentFreeFire.highlights?.filter((highlight) => {
+          if (/^BR — Battle Royale/i.test(highlight)) {
+            return !highlights.some((item) => /\bBR\b|Battle Royale/i.test(item));
+          }
+          if (/^CS — Clash Squad/i.test(highlight)) {
+            return !highlights.some((item) => /\bCS\b|Clash Squad/i.test(item));
+          }
+          return !highlights.includes(highlight);
+        }) ?? [];
+      return {
+        ...event,
+        description:
+          /(?:\bBR\b|Battle Royale)/i.test(event.description) &&
+          /(?:\bCS\b|Clash Squad)/i.test(event.description)
+            ? event.description
+            : currentFreeFire.description,
+        highlights: [...highlights, ...missingHighlights],
+        options: currentFreeFire.options?.map((defaultOption) => {
+          const savedOption = event.options?.find((option) => option.value === defaultOption.value);
+          return { ...defaultOption, ...savedOption, fee: defaultOption.fee };
+        }),
+        fee: currentFreeFire.fee,
+      };
+    }
+    if (event.key === "robotics") {
+      const currentRobotics = defaultSiteContent.events.find((item) => item.key === "robotics")!;
+      const highlights = event.highlights.filter((highlight) => !/robo race/i.test(highlight));
+      const currentBattleHighlights =
+        currentRobotics.highlights?.filter((highlight) => /robo battle/i.test(highlight)) ?? [];
+      return {
+        ...event,
+        description: /robo race/i.test(event.description)
+          ? currentRobotics.description
+          : event.description,
+        highlights: highlights.some((highlight) => /robo battle/i.test(highlight))
+          ? highlights
+          : [...highlights, ...currentBattleHighlights],
+        options: event.options,
+      };
+    }
+    return event;
+  });
+
+  const freeFireRules = content.rules.freefire;
+  const officialFreeFireRules =
+    defaultSiteContent.rules.freefire?.filter((section) =>
+      section.title.startsWith("Free Fire BR ·"),
+    ) ?? [];
+  const currentFreeFireRules = freeFireRules?.some((section) =>
+    section.title.startsWith("Free Fire BR · 1. Team Requirements"),
+  )
+    ? freeFireRules
+    : [...(freeFireRules ?? []), ...officialFreeFireRules];
+
+  const existingRoboticsRules = (content.rules.robotics ?? []).filter(
+    (section) => !section.title.startsWith("Robo Race ·"),
+  );
+  const officialRoboBattleRules =
+    defaultSiteContent.rules.robotics?.filter((section) =>
+      section.title.startsWith("RoboBattle 2083 ·"),
+    ) ?? [];
+  let roboticsRules = existingRoboticsRules;
+  if (
+    !existingRoboticsRules.some((section) =>
+      section.title.startsWith("RoboBattle 2083 · Official Rules & Organizer"),
+    )
+  ) {
+    const retainedRules = existingRoboticsRules.filter(
+      (section) => !section.title.startsWith("Robo Battle ·"),
+    );
+    roboticsRules = [...retainedRules, ...officialRoboBattleRules];
+  }
+
+  const rules = {
+    ...content.rules,
+    freefire: currentFreeFireRules,
+    robotics: roboticsRules,
+  };
+
+  const eventCoordinators = [...content.organizers.eventCoordinators];
+  for (const coordinator of defaultSiteContent.organizers.eventCoordinators.slice(-2)) {
+    if (
+      !eventCoordinators.some(
+        (existing) => existing.name.trim().toLowerCase() === coordinator.name.toLowerCase(),
+      )
+    ) {
+      eventCoordinators.push(coordinator);
+    }
+  }
+
+  return {
+    ...content,
+    organizers: { ...content.organizers, eventCoordinators },
+    events,
+    protocol,
+    rules,
+  };
+}
+
 export async function readSiteContent(database: D1Database) {
   let row = await database
     .prepare("SELECT content_json, updated_at FROM site_content WHERE id = ? LIMIT 1")
@@ -50,19 +189,94 @@ export async function readSiteContent(database: D1Database) {
     throw new Error("The saved site content is not valid JSON.", { cause: error });
   }
 
+  if (decoded && typeof decoded === "object" && "events" in decoded) {
+    const savedEvents = (decoded as { events?: unknown }).events;
+    if (Array.isArray(savedEvents)) {
+      for (const event of savedEvents) {
+        if (
+          event &&
+          typeof event === "object" &&
+          "key" in event &&
+          event.key === "freefire"
+        ) {
+          const defaultFreeFire = defaultSiteContent.events.find(
+            (item) => item.key === "freefire",
+          )!;
+          const savedOptions =
+            "options" in event && Array.isArray(event.options) ? event.options : [];
+          const options = savedOptions.map((option: unknown) => {
+            if (!option || typeof option !== "object" || !("value" in option)) return option;
+            const defaultOption = defaultFreeFire.options?.find(
+              (item) => item.value === option.value,
+            );
+            return defaultOption ? { ...option, fee: defaultOption.fee } : option;
+          });
+          for (const defaultOption of defaultFreeFire.options ?? []) {
+            if (
+              !options.some(
+                (option: unknown) =>
+                  option &&
+                  typeof option === "object" &&
+                  "value" in option &&
+                  option.value === defaultOption.value,
+              )
+            ) {
+              options.push(defaultOption);
+            }
+          }
+          Object.assign(event, { options, fee: defaultFreeFire.fee });
+        }
+        if (
+          event &&
+          typeof event === "object" &&
+          "key" in event &&
+          event.key === "robotics"
+        ) {
+          const currentRobotics = defaultSiteContent.events.find(
+            (item) => item.key === "robotics",
+          )!;
+          const savedOptions =
+            "options" in event && Array.isArray(event.options) ? event.options : [];
+          const options = savedOptions.filter(
+            (option: unknown) =>
+              !(
+                option &&
+                typeof option === "object" &&
+                "value" in option &&
+                option.value === "robo_race"
+              ),
+          );
+          if (
+            !options.some(
+              (option: unknown) =>
+                option &&
+                typeof option === "object" &&
+                "value" in option &&
+                option.value === "robo_battle",
+            )
+          ) {
+            options.push(currentRobotics.options![0]!);
+          }
+          Object.assign(event, { options });
+        }
+      }
+    }
+  }
+
   const parsedContent = siteContentSchema.parse(decoded);
   const migratedContent = upgradeLegacyPoushDates(parsedContent);
+  const content = ensureCurrentEventRequirements(migratedContent ?? parsedContent);
   let updatedAt = row.updated_at;
 
-  if (migratedContent) {
+  if (JSON.stringify(content) !== JSON.stringify(parsedContent)) {
     updatedAt = new Date().toISOString();
     await database
       .prepare("UPDATE site_content SET content_json = ?, updated_at = ? WHERE id = ?")
-      .bind(JSON.stringify(migratedContent), updatedAt, "site")
+      .bind(JSON.stringify(content), updatedAt, "site")
       .run();
   }
 
-  return { content: migratedContent ?? parsedContent, updatedAt };
+  return { content, updatedAt };
 }
 
 export async function writeSiteContent(database: D1Database, input: unknown) {
