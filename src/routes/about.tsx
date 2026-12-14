@@ -82,9 +82,9 @@ function AboutPage() {
             who want to move beyond theory and make something real.
           </p>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-            Across Hackathon, Free Fire, PUBG, eFootball, and Robotics—with Robo Battle and Robo
-            Race formats—participants can showcase their skills, learn through practical challenges,
-            and connect with a community of technology enthusiasts.
+            Across Hackathon, Free Fire, PUBG, eFootball, and Robotics—with Robo Battle—
+            participants can showcase their skills, learn through practical challenges, and connect
+            with a community of technology enthusiasts.
           </p>
         </Reveal>
         <Reveal delay={0.1}>
