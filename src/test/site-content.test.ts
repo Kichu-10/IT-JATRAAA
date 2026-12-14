@@ -226,10 +226,37 @@ describe("site content storage", () => {
     ]);
     expect(loaded.content.organizers.eventCoordinators.slice(-2)).toEqual([
       { name: "Binaya Khatiwoda", photoUrl: "/organizers/event-coordinator-binaya.jpg" },
-      { name: "Sambidhan", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
+      { name: "Sambidhan Rijal", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
     ]);
     const reloaded = await readSiteContent(database);
     expect(reloaded.content.organizers.eventCoordinators).toHaveLength(5);
+  });
+
+  it("adds the supplied photos to existing coordinator profiles without duplicating them", async () => {
+    const database = new MemorySiteContentDatabase();
+    const legacyContent = structuredClone(defaultSiteContent);
+    legacyContent.organizers.eventCoordinators = [
+      { name: "Sambidhan rijal", photoUrl: "" },
+      { name: "Binaya Khatiwoda", photoUrl: "" },
+      { name: "Sajan Sapkota", photoUrl: "" },
+    ];
+    database.row = {
+      content_json: JSON.stringify(legacyContent),
+      updated_at: "2026-12-10T00:00:00.000Z",
+    };
+
+    const loaded = await readSiteContent(database);
+    expect(loaded.content.organizers.eventCoordinators).toEqual([
+      {
+        name: "Sambidhan rijal",
+        photoUrl: "/organizers/event-coordinator-sambidhan.jpg",
+      },
+      {
+        name: "Binaya Khatiwoda",
+        photoUrl: "/organizers/event-coordinator-binaya.jpg",
+      },
+      { name: "Sajan Sapkota", photoUrl: "" },
+    ]);
   });
 
   it("rejects unsafe image URLs and incomplete event sets", () => {
@@ -281,7 +308,7 @@ describe("site content storage", () => {
       "Samir Sapkota",
       "Sujit Kunwar",
       "Binaya Khatiwoda",
-      "Sambidhan",
+      "Sambidhan Rijal",
     ]);
     expect(parsed.organizers.presidentPhotoUrl).toBe("/organizers/president-krichan-adhikari.jpg");
     expect(parsed.organizers.eventCoordinators[0]?.photoUrl).toBe(

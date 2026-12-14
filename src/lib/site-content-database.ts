@@ -144,12 +144,22 @@ function ensureCurrentEventRequirements(content: SiteContent): SiteContent {
 
   const eventCoordinators = [...content.organizers.eventCoordinators];
   for (const coordinator of defaultSiteContent.organizers.eventCoordinators.slice(-2)) {
-    if (
-      !eventCoordinators.some(
-        (existing) => existing.name.trim().toLowerCase() === coordinator.name.toLowerCase(),
-      )
-    ) {
+    const coordinatorName = coordinator.name.trim().toLowerCase();
+    const existingIndex = eventCoordinators.findIndex((existing) => {
+      const existingName = existing.name.trim().toLowerCase();
+      return (
+        existingName === coordinatorName ||
+        (coordinatorName.startsWith("sambidhan ") &&
+          existingName.startsWith(coordinatorName.split(" ")[0]!))
+      );
+    });
+    if (existingIndex < 0) {
       eventCoordinators.push(coordinator);
+    } else {
+      eventCoordinators[existingIndex] = {
+        ...eventCoordinators[existingIndex]!,
+        photoUrl: coordinator.photoUrl,
+      };
     }
   }
 
