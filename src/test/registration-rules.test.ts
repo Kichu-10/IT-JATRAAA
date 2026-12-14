@@ -13,13 +13,13 @@ const validParticipant = {
   grade: "Grade 10",
   address: "Kathmandu",
   event: "hackathon" as const,
-  participationType: "individual" as const,
-  teamName: "",
-  teamSize: 1,
-  teamLeaderName: "",
-  teamLeaderEmail: "",
-  teamLeaderPhone: "",
-  teamMemberNames: "",
+  participationType: "team" as const,
+  teamName: "Orbit Crew",
+  teamSize: 2,
+  teamLeaderName: "Aarav Sharma",
+  teamLeaderEmail: "AARAV@EXAMPLE.COM",
+  teamLeaderPhone: "+977 9812345678",
+  teamMemberNames: "Sita Gurung",
   experience: "",
   motivation: "",
   paymentReference: "ESW-482901",
@@ -27,10 +27,29 @@ const validParticipant = {
 };
 
 describe("IT JATRAA registration rules", () => {
-  it("accepts an individual registration and normalizes email casing", () => {
+  it("accepts a team registration and normalizes email casing", () => {
     const result = registrationSchema.parse(validParticipant);
     expect(result.email).toBe("aarav@example.com");
-    expect(result.teamSize).toBe(1);
+    expect(result.teamSize).toBe(2);
+  });
+
+  it("rejects individual participation outside E-Football and Robo Battle", () => {
+    const result = registrationSchema.safeParse({
+      ...validParticipant,
+      event: "hackathon",
+      participationType: "individual",
+      teamSize: 1,
+      teamName: "",
+      teamMemberNames: "",
+    });
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.some(
+        (issue) =>
+          issue.path[0] === "participationType" &&
+          issue.message === "Team participation is required for this event.",
+      ),
+    ).toBe(true);
   });
 
   it("rejects an invalid phone number", () => {
@@ -59,9 +78,19 @@ describe("IT JATRAA registration rules", () => {
   });
 
   it("allows E-Football as an individual entry only", () => {
-    expect(registrationSchema.safeParse({ ...validParticipant, event: "efootball" }).success).toBe(
-      true,
-    );
+    expect(
+      registrationSchema.safeParse({
+        ...validParticipant,
+        event: "efootball",
+        participationType: "individual",
+        teamSize: 1,
+        teamName: "",
+        teamLeaderName: "",
+        teamLeaderEmail: "",
+        teamLeaderPhone: "",
+        teamMemberNames: "",
+      }).success,
+    ).toBe(true);
     const teamRegistration = registrationSchema.safeParse({
       ...validParticipant,
       event: "efootball",
@@ -93,8 +122,18 @@ describe("IT JATRAA registration rules", () => {
   });
 
   it("requires a valid Free Fire category", () => {
-    const missingCategory = registrationSchema.safeParse({
+    const freeFireTeam = {
       ...validParticipant,
+      event: "freefire" as const,
+      teamSize: 4,
+      teamLeaderUid: "123456789",
+      teamMembers: Array.from({ length: 4 }, (_, index) => ({
+        fullName: index < 3 ? `Player ${index + 2}` : "",
+        uid: index < 3 ? `UID-${index + 2}` : "",
+      })),
+    };
+    const missingCategory = registrationSchema.safeParse({
+      ...freeFireTeam,
       event: "freefire",
     });
     expect(missingCategory.success).toBe(false);
@@ -104,14 +143,14 @@ describe("IT JATRAA registration rules", () => {
 
     expect(
       registrationSchema.safeParse({
-        ...validParticipant,
+        ...freeFireTeam,
         event: "freefire",
         eventOption: "freefire_br",
       }).success,
     ).toBe(true);
     expect(
       registrationSchema.safeParse({
-        ...validParticipant,
+        ...freeFireTeam,
         event: "freefire",
         eventOption: "freefire_cs",
       }).success,
@@ -123,6 +162,11 @@ describe("IT JATRAA registration rules", () => {
       ...validParticipant,
       participationType: "team",
       teamSize: 2,
+      teamName: "",
+      teamLeaderName: "",
+      teamLeaderEmail: "",
+      teamLeaderPhone: "",
+      teamMemberNames: "",
     });
     expect(result.success).toBe(false);
     const paths = result.error?.issues.map((issue) => issue.path[0]);

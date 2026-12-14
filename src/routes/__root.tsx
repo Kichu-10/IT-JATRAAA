@@ -38,13 +38,31 @@ function ButtonLinkHome() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const errorMessage =
+    error instanceof Error
+      ? error.message
+      : error &&
+          typeof error === "object" &&
+          "message" in error &&
+          typeof error.message === "string"
+        ? error.message
+        : "";
+  const missingSupabaseConfiguration = errorMessage.includes(
+    "Missing Supabase environment variable(s)",
+  );
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 pt-20">
       <div className="paper-panel max-w-lg p-10 text-center">
-        <h1 className="font-display text-4xl font-black uppercase italic">This round didn't load</h1>
-        <p className="mt-3">Something went wrong. Try again or head back to the main event.</p>
+        <h1 className="font-display text-4xl font-black uppercase italic">
+          {missingSupabaseConfiguration ? "Supabase connection missing" : "This round didn't load"}
+        </h1>
+        <p className="mt-3">
+          {missingSupabaseConfiguration
+            ? "Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY for the server, plus VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for the client build in Vercel, then redeploy. Admin authentication must remain enabled."
+            : "Something went wrong. Try again or head back to the main event."}
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button onClick={() => { router.invalidate(); reset(); }} className="bg-navy-deep px-5 py-3 font-display font-bold uppercase text-paper">Try again</button>
           <a href="/" className="border border-paper-foreground/30 px-5 py-3 font-display font-bold uppercase">Go home</a>

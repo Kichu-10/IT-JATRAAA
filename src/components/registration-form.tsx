@@ -91,8 +91,8 @@ export function RegistrationForm({
       grade: "",
       address: "",
       event: initialEvent ?? "hackathon",
-      participationType: "individual",
-      teamSize: 1,
+      participationType: "team",
+      teamSize: 2,
       teamName: "",
       teamLeaderName: "",
       teamLeaderEmail: "",
@@ -110,6 +110,9 @@ export function RegistrationForm({
   const participationType = watch("participationType");
   const selectedEvent = watch("event");
   const selectedEventOption = watch("eventOption");
+  const allowsIndividualParticipation =
+    selectedEvent === "efootball" ||
+    (selectedEvent === "robotics" && selectedEventOption === "robo_battle");
   const hasGameRoster = selectedEvent === "freefire" || selectedEvent === "pubg";
   const allStepLabels = isFreeFireRegistration
     ? ["Free Fire category", "Participant", "Team", "Payment & final details"]
@@ -394,6 +397,9 @@ export function RegistrationForm({
                             if (event.key === "efootball") {
                               setValue("participationType", "individual");
                               setValue("teamSize", 1);
+                            } else {
+                              setValue("participationType", "team");
+                              setValue("teamSize", event.key === "freefire" || event.key === "pubg" ? 4 : 2);
                             }
                           }}
                           className={cn(
@@ -431,7 +437,16 @@ export function RegistrationForm({
                     options={selectedEventInfo.options}
                     selectedValue={selectedEventOption}
                     error={formState.errors.eventOption?.message}
-                    onSelect={(value) => setValue("eventOption", value, { shouldValidate: true })}
+                    onSelect={(value) => {
+                      setValue("eventOption", value, { shouldValidate: true });
+                      if (selectedEvent === "robotics" && value === "robo_battle") {
+                        setValue("participationType", "individual");
+                        setValue("teamSize", 1);
+                      } else {
+                        setValue("participationType", "team");
+                        setValue("teamSize", selectedEvent === "freefire" ? 4 : 2);
+                      }
+                    }}
                   />
                 )}
               </section>
@@ -442,7 +457,11 @@ export function RegistrationForm({
                 <FormHeading
                   number="03"
                   title="Participation & team"
-                  subtitle="Choose individual participation or register your team."
+                  subtitle={
+                    allowsIndividualParticipation
+                      ? "Choose individual participation or register your team."
+                      : "Register your team for this event."
+                  }
                 />
                 {selectedEventOption && (
                   <p className="mb-5 border-l-4 border-primary bg-background p-4 text-sm">
@@ -451,30 +470,32 @@ export function RegistrationForm({
                 )}
                 <fieldset className="mt-8">
                   <legend className="field-label">Participation type</legend>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setValue("participationType", "individual");
-                        setValue("teamSize", 1);
-                      }}
-                      className={cn(
-                        "flex items-center gap-4 border p-5 text-left",
-                        participationType === "individual"
-                          ? "border-primary bg-primary/10"
-                          : "bg-background",
-                      )}
-                    >
-                      <UserRound className="size-7 text-primary" />
-                      <span>
-                        <span className="block font-display text-xl font-black uppercase italic">
-                          Individual
+                  <div className={cn("grid gap-4", allowsIndividualParticipation && "sm:grid-cols-2")}>
+                    {allowsIndividualParticipation && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setValue("participationType", "individual");
+                          setValue("teamSize", 1);
+                        }}
+                        className={cn(
+                          "flex items-center gap-4 border p-5 text-left",
+                          participationType === "individual"
+                            ? "border-primary bg-primary/10"
+                            : "bg-background",
+                        )}
+                      >
+                        <UserRound className="size-7 text-primary" />
+                        <span>
+                          <span className="block font-display text-xl font-black uppercase italic">
+                            Individual
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            I'm participating on my own
+                          </span>
                         </span>
-                        <span className="text-sm text-muted-foreground">
-                          I'm participating on my own
-                        </span>
-                      </span>
-                    </button>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

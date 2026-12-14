@@ -80,6 +80,19 @@ export const registrationSchema = z
       });
       return;
     }
+    const isRoboBattle = data.event === "robotics" && data.eventOption === "robo_battle";
+    if (
+      data.event !== "efootball" &&
+      !isRoboBattle &&
+      data.participationType === "individual"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["participationType"],
+        message: "Team participation is required for this event.",
+      });
+      return;
+    }
     if (data.participationType !== "team") return;
     if (!data.teamName?.trim()) {
       ctx.addIssue({ code: "custom", path: ["teamName"], message: "Enter your team name." });
