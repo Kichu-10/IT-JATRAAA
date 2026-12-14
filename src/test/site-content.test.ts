@@ -27,6 +27,11 @@ class MemorySiteContentDatabase implements D1Database {
             content_json: String(values[1]),
             updated_at: String(values[2]),
           };
+        } else if (query.startsWith("UPDATE site_content")) {
+          this.row = {
+            content_json: String(values[0]),
+            updated_at: String(values[1]),
+          };
         }
         return {};
       },
@@ -45,6 +50,46 @@ describe("site content storage", () => {
         .filter((event) => event.key === "freefire" || event.key === "pubg")
         .map(({ fee }) => fee),
     ).toEqual([800, 800]);
+  });
+
+  it("migrates previously saved four-day dates and esports fees", async () => {
+    const database = new MemorySiteContentDatabase();
+    const legacyContent = structuredClone(defaultSiteContent);
+    legacyContent.brand.tagline = "5 arenas. 4 days. 1 epic showdown.";
+    legacyContent.brand.dateEnglish = "Poush 09–12";
+    legacyContent.brand.dateNepali = "पौष ०९–१२";
+    legacyContent.schedule.push(
+      {
+        day: "POUSH 11",
+        nepali: "पौष ११",
+        event: "EVENT LINEUP",
+        detail: "Sessions and timings to be announced.",
+      },
+      {
+        day: "POUSH 12",
+        nepali: "पौष १२",
+        event: "FINALS & CLOSING",
+        detail: "Final sessions and closing details to be announced.",
+      },
+    );
+    legacyContent.events.find((event) => event.key === "freefire")!.fee = 1000;
+    legacyContent.events.find((event) => event.key === "pubg")!.fee = 1000;
+    database.row = {
+      content_json: JSON.stringify(legacyContent),
+      updated_at: "2026-12-10T00:00:00.000Z",
+    };
+
+    const migrated = await readSiteContent(database);
+    expect(migrated.content.brand.dateEnglish).toBe("Poush 09–10");
+    expect(migrated.content.brand.dateNepali).toBe("पौष ०९–१०");
+    expect(migrated.content.schedule.map(({ day }) => day)).toEqual(["POUSH 09", "POUSH 10"]);
+    expect(
+      migrated.content.events
+        .filter((event) => event.key === "freefire" || event.key === "pubg")
+        .map(({ fee }) => fee),
+    ).toEqual([800, 800]);
+    expect(JSON.parse(database.row!.content_json).brand.dateEnglish).toBe("Poush 09–10");
+    expect(database.row!.updated_at).toBe(migrated.updatedAt);
   });
 
   it("initializes defaults once and persists validated edits", async () => {

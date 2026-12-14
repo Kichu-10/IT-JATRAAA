@@ -1,4 +1,4 @@
-import { defaultSiteContent, siteContentSchema } from "@/lib/site-content";
+import { defaultSiteContent, siteContentSchema, type SiteContent } from "@/lib/site-content";
 import type { D1Database } from "@/lib/d1-database";
 
 type SiteContentRow = {
@@ -6,6 +6,23 @@ type SiteContentRow = {
   updated_at: string;
 };
 
+function upgradeLegacyPoushDates(content: SiteContent): SiteContent | null {
+  if (content.brand.dateEnglish !== "Poush 09–12") return null;
+
+  return {
+    ...content,
+    brand: {
+      ...content.brand,
+      tagline: defaultSiteContent.brand.tagline,
+      dateEnglish: defaultSiteContent.brand.dateEnglish,
+      dateNepali: defaultSiteContent.brand.dateNepali,
+    },
+    events: content.events.map((event) =>
+      event.key === "freefire" || event.key === "pubg" ? { ...event, fee: 800 } : event,
+    ),
+    schedule: content.schedule.slice(0, 2),
+  };
+}
 export async function readSiteContent(database: D1Database) {
   let row = await database
     .prepare("SELECT content_json, updated_at FROM site_content WHERE id = ? LIMIT 1")
@@ -33,10 +50,19 @@ export async function readSiteContent(database: D1Database) {
     throw new Error("The saved site content is not valid JSON.", { cause: error });
   }
 
-  return {
-    content: siteContentSchema.parse(decoded),
-    updatedAt: row.updated_at,
-  };
+  const parsedContent = siteContentSchema.parse(decoded);
+  const migratedContent = upgradeLegacyPoushDates(parsedContent);
+  let updatedAt = row.updated_at;
+
+  if (migratedContent) {
+    updatedAt = new Date().toISOString();
+    await database
+      .prepare("UPDATE site_content SET content_json = ?, updated_at = ? WHERE id = ?")
+      .bind(JSON.stringify(migratedContent), updatedAt, "site")
+      .run();
+  }
+
+  return { content: migratedContent ?? parsedContent, updatedAt };
 }
 
 export async function writeSiteContent(database: D1Database, input: unknown) {
