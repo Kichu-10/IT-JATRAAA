@@ -236,9 +236,10 @@ describe("site content storage", () => {
     const database = new MemorySiteContentDatabase();
     const legacyContent = structuredClone(defaultSiteContent);
     legacyContent.organizers.eventCoordinators = [
-      { name: "Sambidhan rijal", photoUrl: "" },
+      { name: "Sambidhan  rijal", photoUrl: "" },
       { name: "Binaya Khatiwoda", photoUrl: "" },
       { name: "Sajan Sapkota", photoUrl: "" },
+      { name: "Sambidhan", photoUrl: "/organizers/old-sambidhan.jpg" },
     ];
     database.row = {
       content_json: JSON.stringify(legacyContent),
@@ -248,7 +249,7 @@ describe("site content storage", () => {
     const loaded = await readSiteContent(database);
     expect(loaded.content.organizers.eventCoordinators).toEqual([
       {
-        name: "Sambidhan rijal",
+        name: "Sambidhan Rijal",
         photoUrl: "/organizers/event-coordinator-sambidhan.jpg",
       },
       {

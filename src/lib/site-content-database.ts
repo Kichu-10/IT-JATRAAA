@@ -144,22 +144,32 @@ function ensureCurrentEventRequirements(content: SiteContent): SiteContent {
 
   const eventCoordinators = [...content.organizers.eventCoordinators];
   for (const coordinator of defaultSiteContent.organizers.eventCoordinators.slice(-2)) {
-    const coordinatorName = coordinator.name.trim().toLowerCase();
-    const existingIndex = eventCoordinators.findIndex((existing) => {
-      const existingName = existing.name.trim().toLowerCase();
+    const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+    const coordinatorName = normalizeName(coordinator.name);
+    const matchingIndices = eventCoordinators.flatMap((existing, index) => {
+      const existingName = normalizeName(existing.name);
       return (
         existingName === coordinatorName ||
-        (coordinatorName.startsWith("sambidhan ") &&
-          existingName.startsWith(coordinatorName.split(" ")[0]!))
-      );
+        (coordinatorName === "sambidhan rijal" && existingName.startsWith("sambidhan"))
+      )
+        ? [index]
+        : [];
     });
-    if (existingIndex < 0) {
+    if (matchingIndices.length === 0) {
       eventCoordinators.push(coordinator);
     } else {
+      const existingIndex =
+        matchingIndices.find(
+          (index) => normalizeName(eventCoordinators[index]!.name) === coordinatorName,
+        ) ?? matchingIndices[0]!;
       eventCoordinators[existingIndex] = {
         ...eventCoordinators[existingIndex]!,
+        name: coordinator.name,
         photoUrl: coordinator.photoUrl,
       };
+      for (const duplicateIndex of matchingIndices.filter((index) => index !== existingIndex).reverse()) {
+        eventCoordinators.splice(duplicateIndex, 1);
+      }
     }
   }
 
