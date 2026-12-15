@@ -29,9 +29,13 @@ const maximumProofBytes = 1_000_000;
 
 const registrationSubmissionSchema = registrationSchema.extend({
   paymentProofDataUrl: z.string().max(1_400_000),
+  teamLogoDataUrl: z.string().max(1_400_000).optional(),
 });
 const comboRegistrationSubmissionSchema = comboRegistrationSchema.and(
-  z.object({ paymentProofDataUrl: z.string().max(1_400_000) }),
+  z.object({
+    paymentProofDataUrl: z.string().max(1_400_000),
+    teamLogoDataUrl: z.string().max(1_400_000).optional(),
+  }),
 );
 
 type AvailabilityRow = { event: EventKey; is_open: number };
@@ -77,6 +81,25 @@ function decodePaymentProof(dataUrl: string) {
     throw new Error("The uploaded file does not match its image format.");
   }
 
+  return { bytes, mimeType };
+}
+
+function decodeOptionalTeamLogo(dataUrl: string | undefined) {
+  if (!dataUrl) return { bytes: null, mimeType: null };
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new Error("Upload a valid JPEG, PNG, or WebP team logo.");
+  const mimeType = match[1]!;
+  const binary = atob(match[2]!);
+  if (binary.length === 0 || binary.length > maximumProofBytes) {
+    throw new Error("The team logo must be no larger than 1 MB.");
+  }
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  if (!isImageSignature(bytes, mimeType)) {
+    throw new Error("The team logo does not match its image format.");
+  }
   return { bytes, mimeType };
 }
 
@@ -154,6 +177,9 @@ export const submitRegistration = createServerFn({ method: "POST" })
     }
 
     const proof = decodePaymentProof(data.paymentProofDataUrl);
+    const teamLogo = decodeOptionalTeamLogo(
+      data.event === "freefire" || data.event === "pubg" ? data.teamLogoDataUrl : undefined,
+    );
     const { content } = await readSiteContent(database);
     if (
       !content.payment.recipientOneQrUrl ||
@@ -210,11 +236,12 @@ export const submitRegistration = createServerFn({ method: "POST" })
           `INSERT INTO registrations (
             id, registration_code, full_name, email, phone, school, grade, address,
             event, event_option, registration_fee, participation_type, team_name, team_size,
-            team_leader_name, team_leader_email, team_leader_phone, team_members, experience,
+            team_leader_name, team_leader_email, team_leader_phone, team_logo, team_logo_mime,
+            team_members, experience,
             motivation, payment_reference, payment_proof, payment_proof_mime, payment_status,
             payment_verified_at, status, created_at, updated_at
           ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
             'submitted', NULL, 'pending', ?, ?
           )
           RETURNING registration_code, event, full_name`,
@@ -237,6 +264,8 @@ export const submitRegistration = createServerFn({ method: "POST" })
           isTeam ? data.teamLeaderName!.trim() : null,
           isTeam ? data.teamLeaderEmail!.trim().toLowerCase() : null,
           isTeam ? data.teamLeaderPhone!.trim() : null,
+          isTeam ? teamLogo.bytes : null,
+          isTeam ? teamLogo.mimeType : null,
           JSON.stringify(teamMembers),
           data.experience?.trim() || null,
           data.motivation?.trim() || null,
@@ -325,6 +354,9 @@ export const submitComboRegistration = createServerFn({ method: "POST" })
     }
 
     const proof = decodePaymentProof(data.paymentProofDataUrl);
+    const teamLogo = decodeOptionalTeamLogo(
+      data.packageKey !== "tech" ? data.teamLogoDataUrl : undefined,
+    );
     const { content } = await readSiteContent(database);
     if (
       !content.payment.recipientOneQrUrl ||
@@ -377,11 +409,11 @@ export const submitComboRegistration = createServerFn({ method: "POST" })
             selected_competitions, original_price, discounted_price, savings, freefire_category,
             team_name, team_size, team_leader_name, team_leader_email, team_leader_phone,
             team_leader_freefire_uid, team_leader_pubg_uid,
-            team_members, experience, motivation, payment_reference, payment_proof,
+            team_logo, team_logo_mime, team_members, experience, motivation, payment_reference, payment_proof,
             payment_proof_mime, payment_status, payment_verified_at, status, created_at, updated_at
           ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            ?, 'submitted', NULL, 'pending', ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, 'submitted', NULL, 'pending', ?, ?
           )`,
         )
         .bind(
@@ -406,6 +438,8 @@ export const submitComboRegistration = createServerFn({ method: "POST" })
           data.teamLeaderPhone,
           data.packageKey === "tech" ? null : data.teamLeaderFreefireUid,
           data.packageKey === "tech" ? null : data.teamLeaderPubgUid,
+          teamLogo.bytes,
+          teamLogo.mimeType,
           JSON.stringify(
             data.packageKey === "tech"
               ? data.teamMemberNames
@@ -503,6 +537,7 @@ export type AdminRegistration = {
   team_leader_name: string | null;
   team_leader_email: string | null;
   team_leader_phone: string | null;
+  team_logo_mime: string | null;
   team_members: string[];
   experience: string | null;
   motivation: string | null;
@@ -535,6 +570,7 @@ export type AdminComboRegistration = {
   team_leader_phone: string;
   team_leader_freefire_uid: string | null;
   team_leader_pubg_uid: string | null;
+  team_logo_mime: string | null;
   team_members: Array<string | { fullName: string; freefireUid: string; pubgUid: string }>;
   payment_reference: string;
   payment_status: PaymentStatus;
@@ -557,7 +593,7 @@ export async function listStoredComboRegistrations(database: D1Database) {
     .prepare(
       `SELECT id, registration_code, package_key, full_name, email, phone, school, grade,
         address, selected_competitions, original_price, discounted_price, savings, team_name,
-        team_size, team_leader_name, team_leader_email, team_leader_phone,
+        team_size, team_leader_name, team_leader_email, team_leader_phone, team_logo_mime,
         team_leader_freefire_uid, team_leader_pubg_uid, team_members,
         payment_reference, payment_status, payment_verified_at, status, created_at, updated_at
        FROM combo_registrations ORDER BY created_at DESC`,
@@ -608,6 +644,21 @@ export async function getStoredComboPaymentProof(database: D1Database, id: strin
   return `data:${row.payment_proof_mime};base64,${btoa(binary)}`;
 }
 
+export async function getStoredComboTeamLogo(database: D1Database, id: string) {
+  const row = await database
+    .prepare("SELECT team_logo, team_logo_mime FROM combo_registrations WHERE id = ? LIMIT 1")
+    .bind(id)
+    .first<{ team_logo: ArrayBuffer | Uint8Array | null; team_logo_mime: string | null }>();
+  if (!row?.team_logo || !row.team_logo_mime) return null;
+  const bytes =
+    row.team_logo instanceof Uint8Array ? row.team_logo : new Uint8Array(row.team_logo);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return `data:${row.team_logo_mime};base64,${btoa(binary)}`;
+}
+
 export const updateStoredRegistrationStatusSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(registrationStatuses),
@@ -623,7 +674,7 @@ export async function listStoredRegistrations(database: D1Database) {
     .prepare(
       `SELECT id, registration_code, full_name, email, phone, school, grade, address, event,
         event_option, registration_fee, participation_type, team_name, team_size,
-        team_leader_name, team_leader_email, team_leader_phone, team_members, experience,
+        team_leader_name, team_leader_email, team_leader_phone, team_logo_mime, team_members, experience,
         motivation, payment_reference, payment_status, payment_verified_at, status,
         created_at, updated_at
        FROM registrations
@@ -648,6 +699,21 @@ export async function getStoredPaymentProof(database: D1Database, id: string) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
   }
   return `data:${row.payment_proof_mime};base64,${btoa(binary)}`;
+}
+
+export async function getStoredTeamLogo(database: D1Database, id: string) {
+  const row = await database
+    .prepare("SELECT team_logo, team_logo_mime FROM registrations WHERE id = ? LIMIT 1")
+    .bind(id)
+    .first<{ team_logo: ArrayBuffer | Uint8Array | null; team_logo_mime: string | null }>();
+  if (!row?.team_logo || !row.team_logo_mime) return null;
+  const bytes =
+    row.team_logo instanceof Uint8Array ? row.team_logo : new Uint8Array(row.team_logo);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return `data:${row.team_logo_mime};base64,${btoa(binary)}`;
 }
 
 export async function updateStoredComboPaymentStatus(

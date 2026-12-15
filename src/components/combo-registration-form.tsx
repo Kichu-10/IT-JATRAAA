@@ -96,6 +96,8 @@ export function ComboRegistrationForm({
       (event) => availability.find((item) => item.event === event)?.is_open ?? true,
     );
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
+  const [teamLogoDataUrl, setTeamLogoDataUrl] = useState<string | null>(null);
+  const [teamLogoFileName, setTeamLogoFileName] = useState("");
   const [serverError, setServerError] = useState("");
   const [success, setSuccess] = useState<ComboSuccess | null>(null);
   const submit = useServerFn(submitComboRegistration);
@@ -135,7 +137,11 @@ export function ComboRegistrationForm({
       const paymentProofDataUrl = await readFileAsDataUrl(paymentProofFile);
       setSuccess(
         await submit({
-          data: { ...data, paymentProofDataUrl },
+          data: {
+            ...data,
+            paymentProofDataUrl,
+            ...(teamLogoDataUrl ? { teamLogoDataUrl } : {}),
+          },
         }),
       );
     } catch (error) {
@@ -255,6 +261,53 @@ export function ComboRegistrationForm({
             <Field label="Team name" error={formState.errors.teamName?.message}>
               <Input className="h-12" {...register("teamName")} />
             </Field>
+            {hasGaming && (
+              <Field label="Team logo (optional; JPEG, PNG, or WebP; up to 1 MB)">
+                <Input
+                  className="h-12 py-2"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0] ?? null;
+                    if (!file) {
+                      setTeamLogoDataUrl(null);
+                      setTeamLogoFileName("");
+                      return;
+                    }
+                    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                      setTeamLogoDataUrl(null);
+                      setTeamLogoFileName("");
+                      event.currentTarget.value = "";
+                      setServerError("Choose a JPEG, PNG, or WebP team logo.");
+                      return;
+                    }
+                    if (file.size > 1_000_000) {
+                      setTeamLogoDataUrl(null);
+                      setTeamLogoFileName("");
+                      event.currentTarget.value = "";
+                      setServerError("The team logo must be no larger than 1 MB.");
+                      return;
+                    }
+                    readFileAsDataUrl(file)
+                      .then((dataUrl) => {
+                        setTeamLogoDataUrl(dataUrl);
+                        setTeamLogoFileName(file.name);
+                        setServerError("");
+                      })
+                      .catch(() => {
+                        setTeamLogoDataUrl(null);
+                        setTeamLogoFileName("");
+                        setServerError("The team logo could not be read.");
+                      });
+                  }}
+                />
+                {teamLogoFileName && (
+                  <span className="mt-2 block text-xs text-muted-foreground">
+                    {teamLogoFileName}
+                  </span>
+                )}
+              </Field>
+            )}
             <Field
               label="Team members (including leader)"
               error={formState.errors.teamSize?.message}

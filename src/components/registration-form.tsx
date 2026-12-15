@@ -558,6 +558,53 @@ export function RegistrationForm({
                             {...register("teamName")}
                           />
                         </Field>
+                        {hasGameRoster && (
+                          <Field label="Team logo (optional; JPEG, PNG, or WebP; up to 1 MB)">
+                            <Input
+                              className="h-12 py-2"
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={(inputEvent) => {
+                                const file = inputEvent.currentTarget.files?.[0] ?? null;
+                                if (!file) {
+                                  setTeamLogoDataUrl(null);
+                                  setTeamLogoFileName("");
+                                  return;
+                                }
+                                if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                                  setTeamLogoDataUrl(null);
+                                  setTeamLogoFileName("");
+                                  inputEvent.currentTarget.value = "";
+                                  setServerError("Choose a JPEG, PNG, or WebP team logo.");
+                                  return;
+                                }
+                                if (file.size > 1_000_000) {
+                                  setTeamLogoDataUrl(null);
+                                  setTeamLogoFileName("");
+                                  inputEvent.currentTarget.value = "";
+                                  setServerError("The team logo must be no larger than 1 MB.");
+                                  return;
+                                }
+                                readFileAsDataUrl(file)
+                                  .then((dataUrl) => {
+                                    setTeamLogoDataUrl(dataUrl);
+                                    setTeamLogoFileName(file.name);
+                                    setServerError("");
+                                  })
+                                  .catch(() => {
+                                    setTeamLogoDataUrl(null);
+                                    setTeamLogoFileName("");
+                                    setServerError("The team logo could not be read.");
+                                  });
+                              }}
+                            />
+                            {teamLogoFileName && (
+                              <span className="mt-2 block text-xs text-muted-foreground">
+                                {teamLogoFileName}
+                              </span>
+                            )}
+                          </Field>
+                        )}
                         <Field
                           label="Total team members (including leader)"
                           error={formState.errors.teamSize?.message}

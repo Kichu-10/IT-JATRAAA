@@ -20,8 +20,10 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   filterRegistrations,
   getComboRegistrationPaymentProof,
+  getComboRegistrationTeamLogo,
   getAdminDashboard,
   getRegistrationPaymentProof,
+  getRegistrationTeamLogo,
   updateComboPackageSettings,
   updateComboRegistrationPaymentStatus,
   updateComboRegistrationStatus,
@@ -82,6 +84,7 @@ function AdminPage() {
   const [comboSettingsDraft, setComboSettingsDraft] = useState<ComboPriceSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentProof, setPaymentProof] = useState("");
+  const [teamLogo, setTeamLogo] = useState("");
   const [proofError, setProofError] = useState("");
   const [proofLoading, setProofLoading] = useState(false);
   const router = useRouter();
@@ -90,11 +93,13 @@ function AdminPage() {
   const updateStatus = useServerFn(updateRegistrationStatus);
   const updatePaymentStatus = useServerFn(updateRegistrationPaymentStatus);
   const loadPaymentProof = useServerFn(getRegistrationPaymentProof);
+  const loadTeamLogo = useServerFn(getRegistrationTeamLogo);
   const updateAvailability = useServerFn(updateEventAvailability);
   const saveComboSettings = useServerFn(updateComboPackageSettings);
   const updateComboPaymentStatus = useServerFn(updateComboRegistrationPaymentStatus);
   const updateComboStatus = useServerFn(updateComboRegistrationStatus);
   const loadComboPaymentProof = useServerFn(getComboRegistrationPaymentProof);
+  const loadComboTeamLogo = useServerFn(getComboRegistrationTeamLogo);
 
   const filtered = useMemo(
     () => filterRegistrations(data?.registrations ?? [], { search, event, date }),
@@ -163,9 +168,19 @@ function AdminPage() {
     }
   }
 
+  async function viewTeamLogo(id: string) {
+    try {
+      const result = await loadTeamLogo({ data: { id } });
+      setTeamLogo(result.dataUrl ?? "");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Team logo could not be loaded.");
+    }
+  }
+
   function openRegistration(registration: AdminRegistration) {
     setSelected(registration);
     setPaymentProof("");
+    setTeamLogo("");
     setProofError("");
   }
 
@@ -248,6 +263,15 @@ function AdminPage() {
       );
     } finally {
       setProofLoading(false);
+    }
+  }
+
+  async function viewComboTeamLogo(id: string) {
+    try {
+      const result = await loadComboTeamLogo({ data: { id } });
+      setTeamLogo(result.dataUrl ?? "");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Team logo could not be loaded.");
     }
   }
 
@@ -456,6 +480,7 @@ function AdminPage() {
                   onClick={() => {
                     setSelectedCombo(registration);
                     setPaymentProof("");
+                    setTeamLogo("");
                     setProofError("");
                   }}
                   className="grid w-full gap-3 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-muted/50 sm:grid-cols-[1fr_1.2fr_auto_auto] sm:items-center"
@@ -765,6 +790,24 @@ function AdminPage() {
                     className="mt-4 max-h-[32rem] w-full border bg-background object-contain"
                   />
                 )}
+                {selectedCombo.team_logo_mime && (
+                  <div className="mt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => viewComboTeamLogo(selectedCombo.id)}
+                    >
+                      {teamLogo ? "Refresh team logo" : "View team logo"}
+                    </Button>
+                    {teamLogo && (
+                      <img
+                        src={teamLogo}
+                        alt={`Team logo for ${selectedCombo.team_name}`}
+                        className="mt-4 max-h-64 max-w-xs border bg-background object-contain"
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             </motion.div>
           </motion.div>
@@ -905,6 +948,24 @@ function AdminPage() {
                       alt={`Payment proof for ${selected.registration_code}`}
                       className="mt-4 max-h-[32rem] w-full border bg-background object-contain"
                     />
+                  )}
+                  {selected.team_logo_mime && (
+                    <div className="mt-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => viewTeamLogo(selected.id)}
+                      >
+                        {teamLogo ? "Refresh team logo" : "View team logo"}
+                      </Button>
+                      {teamLogo && (
+                        <img
+                          src={teamLogo}
+                          alt={`Team logo for ${selected.team_name}`}
+                          className="mt-4 max-h-64 max-w-xs border bg-background object-contain"
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
               </section>

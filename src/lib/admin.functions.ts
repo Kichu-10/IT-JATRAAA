@@ -7,7 +7,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   adminFiltersSchema,
   getStoredComboPaymentProof,
+  getStoredComboTeamLogo,
   getStoredPaymentProof,
+  getStoredTeamLogo,
   listStoredComboRegistrations,
   listStoredRegistrations,
   readComboPriceSettings,
@@ -147,12 +149,28 @@ export const getRegistrationPaymentProof = createServerFn({ method: "GET" })
     return { dataUrl: await getStoredPaymentProof(await requireAppDatabase(), data.id) };
   });
 
+export const getRegistrationTeamLogo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    return { dataUrl: await getStoredTeamLogo(await requireAppDatabase(), data.id) };
+  });
+
 export const getComboRegistrationPaymentProof = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as AuthContext);
     return { dataUrl: await getStoredComboPaymentProof(await requireAppDatabase(), data.id) };
+  });
+
+export const getComboRegistrationTeamLogo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    return { dataUrl: await getStoredComboTeamLogo(await requireAppDatabase(), data.id) };
   });
 
 export const updateEventAvailability = createServerFn({ method: "POST" })
