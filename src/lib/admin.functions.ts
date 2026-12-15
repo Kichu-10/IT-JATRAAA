@@ -6,14 +6,20 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   adminFiltersSchema,
+  getStoredComboPaymentProof,
   getStoredPaymentProof,
+  listStoredComboRegistrations,
   listStoredRegistrations,
+  readComboPriceSettings,
+  updateStoredComboPaymentStatus,
+  updateStoredComboRegistrationStatus,
   updateStoredPaymentStatus,
   updateStoredRegistrationStatus,
   updateStoredPaymentStatusSchema,
   updateStoredRegistrationStatusSchema,
   type AdminRegistration,
 } from "@/lib/registrations.functions";
+import { comboPackageKeys, comboPriceSettingsSchema } from "@/lib/combo-packages";
 import { eventKeys, type EventKey } from "@/lib/registration-schema";
 import { requireAppDatabase } from "@/lib/cloudflare-env";
 import { readSiteContent } from "@/lib/site-content-database";
@@ -36,9 +42,17 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context as AuthContext);
     const database = await requireAppDatabase();
-    const [{ content, updatedAt }, registrations, { results: settingRows }] = await Promise.all([
+    const [
+      { content, updatedAt },
+      registrations,
+      comboRegistrations,
+      comboSettings,
+      { results: settingRows },
+    ] = await Promise.all([
       readSiteContent(database),
       listStoredRegistrations(database),
+      listStoredComboRegistrations(database),
+      readComboPriceSettings(database),
       database.prepare("SELECT event, is_open FROM event_settings ORDER BY event").all<{
         event: EventKey;
         is_open: number;
@@ -46,6 +60,8 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
     ]);
     return {
       registrations: registrations as AdminRegistration[],
+      comboRegistrations,
+      comboSettings,
       settings: settingRows.map((setting) => ({
         event: setting.event,
         is_open: setting.is_open === 1,
@@ -55,12 +71,49 @@ export const getAdminDashboard = createServerFn({ method: "GET" })
     };
   });
 
+export const updateComboPackageSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => comboPriceSettingsSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    const database = await requireAppDatabase();
+    for (const packageKey of comboPackageKeys) {
+      const discountedPrice =
+        packageKey === "tech" ? data.tech.discountedPrice : packageKey === "gaming" ? 2000 : 5800;
+      const enabled = data[packageKey].enabled;
+      await database
+        .prepare(
+          "UPDATE combo_package_settings SET is_enabled = ?, discounted_price = ? WHERE package_key = ?",
+        )
+        .bind(enabled ? 1 : 0, discountedPrice, packageKey)
+        .run();
+    }
+    const savedSettings = await readComboPriceSettings(database);
+    if (JSON.stringify(savedSettings) !== JSON.stringify(data)) {
+      throw new Error("Combo package settings could not be verified after saving.");
+    }
+    return { success: true };
+  });
+
 export const updateRegistrationStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => updateStoredRegistrationStatusSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as AuthContext);
     const notification = await updateStoredRegistrationStatus(
+      await requireAppDatabase(),
+      data.id,
+      data.status,
+    );
+    return { success: true, ...notification };
+  });
+
+export const updateComboRegistrationStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => updateStoredRegistrationStatusSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    const notification = await updateStoredComboRegistrationStatus(
       await requireAppDatabase(),
       data.id,
       data.status,
@@ -77,12 +130,29 @@ export const updateRegistrationPaymentStatus = createServerFn({ method: "POST" }
     return { success: true };
   });
 
+export const updateComboRegistrationPaymentStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => updateStoredPaymentStatusSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    await updateStoredComboPaymentStatus(await requireAppDatabase(), data.id, data.status);
+    return { success: true };
+  });
+
 export const getRegistrationPaymentProof = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as AuthContext);
     return { dataUrl: await getStoredPaymentProof(await requireAppDatabase(), data.id) };
+  });
+
+export const getComboRegistrationPaymentProof = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    return { dataUrl: await getStoredComboPaymentProof(await requireAppDatabase(), data.id) };
   });
 
 export const updateEventAvailability = createServerFn({ method: "POST" })

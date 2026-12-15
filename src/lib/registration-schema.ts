@@ -23,7 +23,9 @@ export const registrationSchema = z
     email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(255),
     phone: phoneSchema,
     school: z.string().trim().min(2, "Enter your school or college.").max(150),
-    grade: z.enum(["Grade 9", "Grade 10", "Grade 11", "Grade 12"], "Select Grade 9 to Grade 12."),
+    grade: z
+      .string()
+      .pipe(z.enum(["Grade 9", "Grade 10", "Grade 11", "Grade 12"], "Select Grade 9 to Grade 12.")),
     address: z.string().trim().min(3, "Enter your address.").max(250),
     event: z.enum(eventKeys, "Select an event."),
     eventOption: z.enum(eventOptionKeys).nullish(),
@@ -55,10 +57,7 @@ export const registrationSchema = z
         message: "Choose BR — Battle Royale or CS — Clash Squad.",
       });
     }
-    if (
-      data.event === "robotics" &&
-      data.eventOption !== "robo_battle"
-    ) {
+    if (data.event === "robotics" && data.eventOption !== "robo_battle") {
       ctx.addIssue({
         code: "custom",
         path: ["eventOption"],
@@ -81,11 +80,7 @@ export const registrationSchema = z
       return;
     }
     const isRoboBattle = data.event === "robotics" && data.eventOption === "robo_battle";
-    if (
-      data.event !== "efootball" &&
-      !isRoboBattle &&
-      data.participationType === "individual"
-    ) {
+    if (data.event !== "efootball" && !isRoboBattle && data.participationType === "individual") {
       ctx.addIssue({
         code: "custom",
         path: ["participationType"],
@@ -103,7 +98,8 @@ export const registrationSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["teamSize"],
-          message: "Game teams need four required players and may include one optional fifth player.",
+          message:
+            "Game teams need four required players and may include one optional fifth player.",
         });
       }
       if (!data.teamLeaderUid?.trim()) {

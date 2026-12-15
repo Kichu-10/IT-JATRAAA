@@ -92,8 +92,8 @@ export function RegistrationForm({
       grade: "",
       address: "",
       event: initialEvent ?? "hackathon",
-      participationType: "team",
-      teamSize: 2,
+      participationType: initialEvent === "efootball" ? "individual" : "team",
+      teamSize: initialEvent === "efootball" ? 1 : 2,
       teamName: "",
       teamLeaderName: "",
       teamLeaderEmail: "",
@@ -141,10 +141,9 @@ export function RegistrationForm({
   const paymentReady = Boolean(
     paymentRecipients.every((recipient) => recipient.qrUrl && recipient.name && recipient.phone),
   );
-  const teamSizeLimits =
-    hasGameRoster
-      ? { min: 4, max: 5, note: "Four required players; Player 5 is optional." }
-      : { min: 2, max: 10, note: "Follow the roster limit published for your selected event." };
+  const teamSizeLimits = hasGameRoster
+    ? { min: 4, max: 5, note: "Four required players; Player 5 is optional." }
+    : { min: 2, max: 10, note: "Follow the roster limit published for your selected event." };
 
   async function nextStep() {
     const valid = await trigger([...stepFields[step]!]);
@@ -418,7 +417,10 @@ export function RegistrationForm({
                               setValue("teamSize", 1);
                             } else {
                               setValue("participationType", "team");
-                              setValue("teamSize", event.key === "freefire" || event.key === "pubg" ? 4 : 2);
+                              setValue(
+                                "teamSize",
+                                event.key === "freefire" || event.key === "pubg" ? 4 : 2,
+                              );
                             }
                           }}
                           className={cn(
@@ -489,7 +491,9 @@ export function RegistrationForm({
                 )}
                 <fieldset className="mt-8">
                   <legend className="field-label">Participation type</legend>
-                  <div className={cn("grid gap-4", allowsIndividualParticipation && "sm:grid-cols-2")}>
+                  <div
+                    className={cn("grid gap-4", allowsIndividualParticipation && "sm:grid-cols-2")}
+                  >
                     {allowsIndividualParticipation && (
                       <button
                         type="button"

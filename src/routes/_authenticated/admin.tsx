@@ -19,13 +19,17 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   filterRegistrations,
+  getComboRegistrationPaymentProof,
   getAdminDashboard,
   getRegistrationPaymentProof,
+  updateComboPackageSettings,
+  updateComboRegistrationPaymentStatus,
+  updateComboRegistrationStatus,
   updateEventAvailability,
   updateRegistrationPaymentStatus,
   updateRegistrationStatus,
 } from "@/lib/admin.functions";
-import type { AdminRegistration } from "@/lib/registrations.functions";
+import type { AdminComboRegistration, AdminRegistration } from "@/lib/registrations.functions";
 import { formatEventOption, getEvent } from "@/lib/event-data";
 import {
   paymentStatuses,
@@ -39,6 +43,7 @@ import { SiteContentEditor } from "@/components/admin/site-content-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { ComboPriceSettings } from "@/lib/combo-packages";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   loader: async () => {
@@ -73,6 +78,8 @@ function AdminPage() {
   const [event, setEvent] = useState("all");
   const [date, setDate] = useState("");
   const [selected, setSelected] = useState<AdminRegistration | null>(null);
+  const [selectedCombo, setSelectedCombo] = useState<AdminComboRegistration | null>(null);
+  const [comboSettingsDraft, setComboSettingsDraft] = useState<ComboPriceSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentProof, setPaymentProof] = useState("");
   const [proofError, setProofError] = useState("");
@@ -84,6 +91,10 @@ function AdminPage() {
   const updatePaymentStatus = useServerFn(updateRegistrationPaymentStatus);
   const loadPaymentProof = useServerFn(getRegistrationPaymentProof);
   const updateAvailability = useServerFn(updateEventAvailability);
+  const saveComboSettings = useServerFn(updateComboPackageSettings);
+  const updateComboPaymentStatus = useServerFn(updateComboRegistrationPaymentStatus);
+  const updateComboStatus = useServerFn(updateComboRegistrationStatus);
+  const loadComboPaymentProof = useServerFn(getComboRegistrationPaymentProof);
 
   const filtered = useMemo(
     () => filterRegistrations(data?.registrations ?? [], { search, event, date }),
@@ -171,6 +182,75 @@ function AdminPage() {
     }
   }
 
+  async function savePackages() {
+    if (!comboSettingsDraft) return;
+    setBusy(true);
+    try {
+      await saveComboSettings({ data: comboSettingsDraft });
+      toast.success("Combo package settings saved.");
+      setComboSettingsDraft(null);
+      await router.invalidate();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Combo package settings could not be saved.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeComboPaymentStatus(id: string, status: PaymentStatus) {
+    setBusy(true);
+    try {
+      await updateComboPaymentStatus({ data: { id, status } });
+      toast.success("Combo payment status updated.");
+      await router.invalidate();
+      setSelectedCombo((current) =>
+        current
+          ? {
+              ...current,
+              payment_status: status,
+              payment_verified_at: status === "verified" ? new Date().toISOString() : null,
+            }
+          : null,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Combo payment status update failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeComboStatus(id: string, status: RegistrationStatus) {
+    setBusy(true);
+    try {
+      const result = await updateComboStatus({ data: { id, status } });
+      if (result.emailSent) toast.success("Combo status updated and email sent.");
+      else toast.warning(result.emailError);
+      await router.invalidate();
+      setSelectedCombo(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Combo status update failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function viewComboPaymentProof(id: string) {
+    setProofError("");
+    setProofLoading(true);
+    try {
+      const result = await loadComboPaymentProof({ data: { id } });
+      setPaymentProof(result.dataUrl);
+    } catch (error) {
+      setProofError(
+        error instanceof Error ? error.message : "Combo payment screenshot could not be loaded.",
+      );
+    } finally {
+      setProofLoading(false);
+    }
+  }
+
   if (forbidden)
     return (
       <main className="flex min-h-screen items-center justify-center px-4 pt-20">
@@ -189,6 +269,11 @@ function AdminPage() {
     );
 
   const registrations = data?.registrations ?? [];
+  const comboRegistrations = data?.comboRegistrations ?? [];
+  const comboSettings = comboSettingsDraft ?? data?.comboSettings;
+  const totalRegistrationAmount =
+    registrations.reduce((sum, item) => sum + item.registration_fee, 0) +
+    comboRegistrations.reduce((sum, item) => sum + item.discounted_price, 0);
   return (
     <main className="min-h-screen pb-20 pt-28">
       <div className="section-shell">
@@ -204,12 +289,27 @@ function AdminPage() {
           </Button>
         </div>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Total registrations" value={registrations.length} icon={Users} />
+          <StatCard
+            label="Total registrations"
+            value={registrations.length + comboRegistrations.length}
+            icon={Users}
+          />
+          <StatCard label="Combo packages" value={comboRegistrations.length} icon={CheckCircle2} />
+          <StatCard
+            label="Registration amount (NPR)"
+            value={totalRegistrationAmount}
+            icon={CheckCircle2}
+          />
           {(["hackathon", "freefire", "pubg", "efootball", "robotics"] as EventKey[]).map((key) => (
             <StatCard
               key={key}
               label={getEvent(key).title}
-              value={registrations.filter((item) => item.event === key).length}
+              value={
+                registrations.filter((item) => item.event === key).length +
+                comboRegistrations.filter((item) =>
+                  item.selected_competitions.some((competition) => competition.event === key),
+                ).length
+              }
               icon={CheckCircle2}
             />
           ))}
@@ -252,6 +352,140 @@ function AdminPage() {
                 </Button>
               </div>
             ))}
+          </div>
+        </section>
+
+        {comboSettings && (
+          <section className="mt-10 border bg-card p-5 md:p-7">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="eyebrow">Bundle pricing</p>
+                <h2 className="font-display text-2xl font-black uppercase italic">
+                  Combo package settings
+                </h2>
+              </div>
+              <Button
+                type="button"
+                variant="hero"
+                disabled={busy || !comboSettingsDraft}
+                onClick={savePackages}
+              >
+                Save package settings
+              </Button>
+            </div>
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              {(
+                [
+                  ["gaming", "Gaming Combo"],
+                  ["tech", "Tech Combo"],
+                  ["all_in_one", "All-in-One Combo"],
+                ] as const
+              ).map(([key, label]) => (
+                <div key={key} className="border bg-background p-4">
+                  <p className="font-display text-lg font-black uppercase italic">{label}</p>
+                  <label className="mt-3 flex items-center gap-3 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={comboSettings[key].enabled}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setComboSettingsDraft({
+                          ...(comboSettingsDraft ?? data!.comboSettings),
+                          [key]: { ...comboSettings[key], enabled: event.currentTarget.checked },
+                        } as ComboPriceSettings)
+                      }
+                      className="size-4 accent-primary"
+                    />
+                    Enable package
+                  </label>
+                  {key === "tech" && (
+                    <label className="mt-4 block">
+                      <span className="field-label">Discounted price (NPR)</span>
+                      <select
+                        value={comboSettings.tech.discountedPrice}
+                        disabled={busy}
+                        onChange={(event) =>
+                          setComboSettingsDraft({
+                            ...(comboSettingsDraft ?? data!.comboSettings),
+                            tech: {
+                              ...comboSettings.tech,
+                              discountedPrice: Number(event.currentTarget.value) as 3500 | 3750,
+                            },
+                          })
+                        }
+                        className="h-11 w-full rounded-md border border-input bg-background px-3"
+                      >
+                        <option value={3500}>3,500 · Save 500</option>
+                        <option value={3750}>3,750 · Save 250</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Fixed package prices remain fixed. Tech Combo savings are recalculated from its
+              selected price.
+            </p>
+          </section>
+        )}
+
+        <section className="mt-10">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="eyebrow">Bundle participant records</p>
+              <h2 className="mt-2 font-display text-4xl font-black uppercase italic">
+                Combo registrations
+              </h2>
+            </div>
+            <p className="font-display text-lg font-black">
+              Total combo amount: NPR{" "}
+              {comboRegistrations
+                .reduce((sum, item) => sum + item.discounted_price, 0)
+                .toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div className="mt-5 overflow-hidden border bg-card">
+            {comboRegistrations.length === 0 ? (
+              <p className="p-8 text-center text-muted-foreground">No combo registrations yet.</p>
+            ) : (
+              comboRegistrations.map((registration) => (
+                <button
+                  type="button"
+                  key={registration.id}
+                  onClick={() => {
+                    setSelectedCombo(registration);
+                    setPaymentProof("");
+                    setProofError("");
+                  }}
+                  className="grid w-full gap-3 border-b p-5 text-left transition-colors last:border-b-0 hover:bg-muted/50 sm:grid-cols-[1fr_1.2fr_auto_auto] sm:items-center"
+                >
+                  <span>
+                    <span className="block font-display text-lg font-black uppercase italic">
+                      {registration.full_name}
+                    </span>
+                    <span className="text-xs text-primary">{registration.registration_code}</span>
+                  </span>
+                  <span>
+                    <span className="block font-bold">
+                      {registration.package_key.replaceAll("_", " ")} · NPR{" "}
+                      {registration.discounted_price.toLocaleString("en-IN")}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {registration.selected_competitions
+                        .map((item) => getEvent(item.event).title)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {registration.created_at.slice(0, 10)}
+                  </span>
+                  <span className="text-sm font-semibold">
+                    Payment: {registration.payment_status} · {registration.status}
+                  </span>
+                </button>
+              ))
+            )}
           </div>
         </section>
 
@@ -384,6 +618,157 @@ function AdminPage() {
       </div>
 
       <AnimatePresence>
+        {selectedCombo && (
+          <motion.div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-deep/90 p-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSelectedCombo(null)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="combo-registration-details"
+              initial={{ opacity: 0, x: 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 40 }}
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[90vh] w-full max-w-3xl overflow-y-auto border bg-card p-6 shadow-poster md:p-9"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="eyebrow">{selectedCombo.registration_code}</p>
+                  <h2
+                    id="combo-registration-details"
+                    className="mt-2 font-display text-3xl font-black uppercase italic"
+                  >
+                    {selectedCombo.full_name} · {selectedCombo.package_key.replaceAll("_", " ")}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCombo(null)}
+                  className="flex size-10 items-center justify-center border"
+                  aria-label="Close combo details"
+                >
+                  <X />
+                </button>
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Detail label="Email" value={selectedCombo.email} />
+                <Detail label="Phone" value={selectedCombo.phone} />
+                <Detail
+                  label="Team"
+                  value={`${selectedCombo.team_name} (${selectedCombo.team_size})`}
+                />
+                <Detail
+                  label="Team leader"
+                  value={`${selectedCombo.team_leader_name} · ${selectedCombo.team_leader_email}`}
+                />
+                {selectedCombo.team_leader_freefire_uid && (
+                  <Detail
+                    label="Team leader Free Fire UID"
+                    value={selectedCombo.team_leader_freefire_uid}
+                  />
+                )}
+                {selectedCombo.team_leader_pubg_uid && (
+                  <Detail label="Team leader PUBG UID" value={selectedCombo.team_leader_pubg_uid} />
+                )}
+                <Detail
+                  label="Included competitions"
+                  value={selectedCombo.selected_competitions
+                    .map(
+                      (item) =>
+                        `${getEvent(item.event).title}${item.eventOption ? ` (${formatEventOption(item.eventOption)})` : ""}`,
+                    )
+                    .join(", ")}
+                />
+                <Detail
+                  label="Original price"
+                  value={`NPR ${selectedCombo.original_price.toLocaleString("en-IN")}`}
+                />
+                <Detail
+                  label="Discounted price"
+                  value={`NPR ${selectedCombo.discounted_price.toLocaleString("en-IN")}`}
+                />
+                <Detail
+                  label="Savings"
+                  value={`NPR ${selectedCombo.savings.toLocaleString("en-IN")}`}
+                />
+                <Detail label="eSewa reference" value={selectedCombo.payment_reference} />
+                <Detail
+                  label="Registered"
+                  value={new Date(selectedCombo.created_at).toLocaleString()}
+                />
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <label>
+                  <span className="field-label">Payment verification</span>
+                  <select
+                    disabled={busy}
+                    value={selectedCombo.payment_status}
+                    onChange={(event) =>
+                      changeComboPaymentStatus(
+                        selectedCombo.id,
+                        event.currentTarget.value as PaymentStatus,
+                      )
+                    }
+                    className="h-12 w-full rounded-md border border-input bg-background px-3"
+                  >
+                    {paymentStatuses.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className="field-label">Registration status</span>
+                  <select
+                    disabled={busy}
+                    value={selectedCombo.status}
+                    onChange={(event) =>
+                      changeComboStatus(
+                        selectedCombo.id,
+                        event.currentTarget.value as RegistrationStatus,
+                      )
+                    }
+                    className="h-12 w-full rounded-md border border-input bg-background px-3"
+                  >
+                    {registrationStatuses.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="mt-5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={proofLoading}
+                  onClick={() => viewComboPaymentProof(selectedCombo.id)}
+                >
+                  {proofLoading
+                    ? "Loading screenshot..."
+                    : paymentProof
+                      ? "Refresh payment screenshot"
+                      : "View payment screenshot"}
+                </Button>
+                {proofError && (
+                  <p role="alert" className="mt-3 text-sm text-destructive">
+                    {proofError}
+                  </p>
+                )}
+                {paymentProof && (
+                  <img
+                    src={paymentProof}
+                    alt={`Payment proof for ${selectedCombo.registration_code}`}
+                    className="mt-4 max-h-[32rem] w-full border bg-background object-contain"
+                  />
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
         {selected && (
           <motion.div
             className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-deep/90 p-4"
