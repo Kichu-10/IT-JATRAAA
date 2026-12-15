@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import type { ComboPriceSettings } from "@/lib/combo-packages";
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -99,6 +100,7 @@ function AdminPage() {
     fullName: string;
     type: "registration" | "combo";
   } | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [comboSettingsDraft, setComboSettingsDraft] = useState<ComboPriceSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentProof, setPaymentProof] = useState("");
@@ -272,6 +274,7 @@ function AdminPage() {
 
     async function confirmDelete() {
       if (!deleteTarget) return;
+      setDeleteError("");
       setBusy(true);
       try {
         if (deleteTarget.type === "combo") {
@@ -279,13 +282,20 @@ function AdminPage() {
         } else {
           await removeRegistration({ data: { id: deleteTarget.id } });
         }
-        toast.success(`Registration ${deleteTarget.registrationCode} deleted.`);
-        await router.invalidate();
+        const registrationCode = deleteTarget.registrationCode;
         setSelected(null);
         setSelectedCombo(null);
         setDeleteTarget(null);
+        toast.success(`Registration ${registrationCode} deleted.`);
+        try {
+          await router.invalidate();
+        } catch {
+          toast.warning("Registration was deleted, but the list could not refresh. Reload the page.");
+        }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Registration could not be deleted.");
+        setDeleteError(
+          error instanceof Error ? error.message : "Registration could not be deleted.",
+        );
       } finally {
         setBusy(false);
       }
@@ -1070,7 +1080,10 @@ function AdminPage() {
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open && !busy) setDeleteTarget(null);
+          if (!open && !busy) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
         }}
       >
         <AlertDialogContent>
@@ -1081,17 +1094,24 @@ function AdminPage() {
               registration and releases its email/event and payment-reference claims. This cannot
               be undone.
             </AlertDialogDescription>
+            {deleteError && (
+              <p role="alert" className="text-sm text-destructive">
+                {deleteError}
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Keep registration</AlertDialogCancel>
-            <Button
-              type="button"
-              variant="destructive"
+            <AlertDialogAction
               disabled={busy}
-              onClick={() => void confirmDelete()}
+              className="bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDelete();
+              }}
             >
               {busy ? "Deleting..." : "Delete permanently"}
-            </Button>
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
