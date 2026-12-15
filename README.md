@@ -22,3 +22,18 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Registration status emails
+
+Registration status changes are saved even when email delivery is unavailable. To send
+status notifications, configure both `RESEND_API_KEY` and `REGISTRATION_FROM_EMAIL`.
+
+- Create an API key in Resend and verify the sender domain used by the app.
+- For local development, copy `.dev.vars.example` to `.dev.vars` and replace both
+  placeholder values with the Resend API key and a sender on the verified domain.
+- For production, add both variables in the Vercel project's **Settings → Environment
+  Variables** for the Production environment, then redeploy. Add them to Preview too
+  if you want email delivery from preview deployments.
+
+Use a sender value such as `IT JATRAA <registrations@your-verified-domain.com>`.
+Never commit the real API key or `.dev.vars`.

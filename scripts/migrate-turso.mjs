@@ -10,6 +10,31 @@ if (!url || !authToken) {
 
 const client = createClient({ url, authToken });
 
+async function migrateComboDiscountSettings() {
+  const { rows: tables } = await client.execute(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'combo_package_settings'",
+  );
+  if (tables.length === 0) return;
+
+  const { rows } = await client.execute("PRAGMA table_info(combo_package_settings)");
+  const columns = new Set(rows.map((row) => String(row.name)));
+  if (columns.has("discount_amount")) return;
+
+  await client.execute(`
+    ALTER TABLE combo_package_settings
+    ADD COLUMN discount_amount INTEGER NOT NULL DEFAULT 200
+    CHECK (discount_amount IN (200, 300, 400, 500, 600, 700))
+  `);
+  await client.execute(`
+    UPDATE combo_package_settings
+    SET discount_amount = CASE package_key
+      WHEN 'gaming' THEN 200
+      WHEN 'tech' THEN 500
+      WHEN 'all_in_one' THEN 400
+    END
+  `);
+}
+
 async function migrateRegistrationStatus() {
   const { rows } = await client.execute(
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'registrations'",
@@ -102,6 +127,7 @@ async function migrateRegistrationStatus() {
 }
 
 try {
+  await migrateComboDiscountSettings();
   const schema = await readFile(new URL("../turso/schema.sql", import.meta.url), "utf8");
   await client.executeMultiple(schema);
   await migrateRegistrationStatus();

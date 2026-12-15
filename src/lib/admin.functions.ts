@@ -82,14 +82,12 @@ export const updateComboPackageSettings = createServerFn({ method: "POST" })
     await assertAdmin(context as AuthContext);
     const database = await requireAppDatabase();
     for (const packageKey of comboPackageKeys) {
-      const discountedPrice =
-        packageKey === "tech" ? data.tech.discountedPrice : packageKey === "gaming" ? 2000 : 5800;
-      const enabled = data[packageKey].enabled;
+      const { enabled, discountAmount } = data[packageKey];
       await database
         .prepare(
-          "UPDATE combo_package_settings SET is_enabled = ?, discounted_price = ? WHERE package_key = ?",
+          "UPDATE combo_package_settings SET is_enabled = ?, discount_amount = ? WHERE package_key = ?",
         )
-        .bind(enabled ? 1 : 0, discountedPrice, packageKey)
+        .bind(enabled ? 1 : 0, discountAmount, packageKey)
         .run();
     }
     const savedSettings = await readComboPriceSettings(database);

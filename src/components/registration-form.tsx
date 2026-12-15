@@ -40,7 +40,7 @@ type Success = {
   eventOption: string | null;
   fullName: string;
   registrationFee: number;
-  statusEmail: { emailSent: boolean; emailError?: string };
+  statusEmail: { emailSent: boolean };
 };
 
 const participantFields = ["fullName", "email", "phone", "school", "grade", "address"] as const;
@@ -228,14 +228,6 @@ export function RegistrationForm({
           Keep this ID for reference. Use your email on this page to check whether your registration
           is approved, pending, waitlisted, or rejected.
         </p>
-        {!success.statusEmail.emailSent && success.statusEmail.emailError && (
-          <p
-            role="status"
-            className="mx-auto mt-4 max-w-lg border-l-4 border-destructive bg-destructive/10 p-3 text-left text-sm"
-          >
-            {success.statusEmail.emailError}
-          </p>
-        )}
         {success.statusEmail.emailSent && (
           <p className="mt-4 text-sm">
             A pending-status email was sent to your registration email.
@@ -571,7 +563,9 @@ export function RegistrationForm({
                                   setTeamLogoFileName("");
                                   return;
                                 }
-                                if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                                if (
+                                  !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+                                ) {
                                   setTeamLogoDataUrl(null);
                                   setTeamLogoFileName("");
                                   inputEvent.currentTarget.value = "";
@@ -1076,7 +1070,7 @@ function Field({
   children,
 }: {
   label: string;
-  error: string | undefined;
+  error?: string | undefined;
   children: ReactNode;
 }) {
   return (

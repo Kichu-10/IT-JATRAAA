@@ -21,7 +21,9 @@ import {
   getComboPricing,
   isEventKey,
   type ComboPackageKey,
+  type ComboPriceSettings,
 } from "@/lib/combo-packages";
+import { sendRegistrationStatusEmail as sendStatusEmail } from "@/lib/registration-email";
 import { getSiteEventFee } from "@/lib/site-content";
 import { readSiteContent } from "@/lib/site-content-database";
 
@@ -129,31 +131,24 @@ export const getEventAvailability = createServerFn({ method: "GET" }).handler(as
 
 export async function readComboPriceSettings(database: D1Database) {
   const { results } = await database
-    .prepare("SELECT package_key, is_enabled, discounted_price FROM combo_package_settings")
-    .all<{ package_key: ComboPackageKey; is_enabled: number; discounted_price: number }>();
+    .prepare("SELECT package_key, is_enabled, discount_amount FROM combo_package_settings")
+    .all<{ package_key: ComboPackageKey; is_enabled: number; discount_amount: number }>();
   const settings = {
-    gaming: { enabled: false },
-    tech: { enabled: false, discountedPrice: 3500 as 3500 | 3750 },
-    all_in_one: { enabled: false },
+    gaming: { enabled: false, discountAmount: 200 },
+    tech: { enabled: false, discountAmount: 500 },
+    all_in_one: { enabled: false, discountAmount: 400 },
   };
   for (const row of results) {
     if (!comboPackageKeys.includes(row.package_key)) continue;
-    if (row.package_key === "tech") {
-      if (row.discounted_price !== 3500 && row.discounted_price !== 3750) {
-        throw new Error("The configured Tech Combo price is invalid.");
-      }
-      settings.tech = {
-        enabled: row.is_enabled === 1,
-        discountedPrice: row.discounted_price,
-      };
-    } else {
-      settings[row.package_key] = { enabled: row.is_enabled === 1 };
-    }
+    settings[row.package_key] = {
+      enabled: row.is_enabled === 1,
+      discountAmount: row.discount_amount,
+    };
   }
   if (results.length !== comboPackageKeys.length) {
     throw new Error("Combo package settings are missing. Apply the latest database migration.");
   }
-  return comboPriceSettingsSchema.parse(settings);
+  return comboPriceSettingsSchema.parse(settings satisfies ComboPriceSettings);
 }
 
 export const getComboPriceSettings = createServerFn({ method: "GET" }).handler(async () =>
@@ -856,56 +851,7 @@ async function sendRegistrationStatusEmail(
   },
   status: RegistrationStatus,
 ) {
-  const { apiKey, from } = await getStatusMailEnvironment();
-  if (!apiKey || !from) {
-    return {
-      emailSent: false,
-      emailError:
-        "Status saved, but email is not configured. Set RESEND_API_KEY and REGISTRATION_FROM_EMAIL.",
-    };
-  }
-
-  const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
-  const escapeHtml = (value: string) =>
-    value.replace(/[&<>"']/g, (character) => {
-      const entities: Record<string, string> = {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      };
-      return entities[character]!;
-    });
-  let response: Response;
-  try {
-    response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [registration.email],
-        subject: `IT JATRAA registration ${statusLabel}: ${registration.registration_code}`,
-        html: `<p>Hello ${escapeHtml(registration.full_name)},</p><p>Your <strong>${escapeHtml(registration.event)}</strong> registration (${escapeHtml(registration.registration_code)}) is now <strong>${escapeHtml(statusLabel)}</strong>.</p><p>IT Jatraa Organizing Team</p>`,
-      }),
-    });
-  } catch (error) {
-    return {
-      emailSent: false,
-      emailError: `Status saved, but the status email could not be sent: ${error instanceof Error ? error.message : "network error"}`,
-    };
-  }
-  if (!response.ok) {
-    const details = (await response.text()).slice(0, 300);
-    return {
-      emailSent: false,
-      emailError: `Status saved, but Resend rejected the email (${response.status}): ${details}`,
-    };
-  }
-  return { emailSent: true };
+  return sendStatusEmail(registration, status, await getStatusMailEnvironment());
 }
 
 export const lookupRegistrationsSchema = z.object({

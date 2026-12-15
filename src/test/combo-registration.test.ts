@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   comboPackageDefinitions,
   comboPackageKeys,
+  comboDiscountAmounts,
+  comboPriceSettingsSchema,
   comboRegistrationSchema,
   getComboPricing,
   defaultComboPriceSettings,
@@ -43,7 +45,7 @@ describe("combo package pricing", () => {
     expect(comboPackageDefinitions.all_in_one.events).toHaveLength(5);
   });
 
-  it("calculates fixed package prices and configurable Tech Combo savings", () => {
+  it("calculates each package price from its selected discount", () => {
     expect(getComboPricing("gaming", defaultComboPriceSettings)).toMatchObject({
       originalPrice: 2200,
       discountedPrice: 2000,
@@ -53,14 +55,30 @@ describe("combo package pricing", () => {
     expect(
       getComboPricing("tech", {
         ...defaultComboPriceSettings,
-        tech: { enabled: true, discountedPrice: 3750 },
+        tech: { enabled: true, discountAmount: 700 },
       }),
-    ).toMatchObject({ originalPrice: 4000, discountedPrice: 3750, savings: 250 });
+    ).toMatchObject({ originalPrice: 4000, discountedPrice: 3300, savings: 700 });
     expect(getComboPricing("all_in_one", defaultComboPriceSettings)).toMatchObject({
       originalPrice: 6200,
       discountedPrice: 5800,
       savings: 400,
     });
+    for (const packageKey of comboPackageKeys) {
+      for (const discountAmount of comboDiscountAmounts) {
+        const settings = {
+          ...defaultComboPriceSettings,
+          [packageKey]: { enabled: true, discountAmount },
+        };
+        expect(getComboPricing(packageKey, settings).savings).toBe(discountAmount);
+        expect(comboPriceSettingsSchema.safeParse(settings).success).toBe(true);
+      }
+    }
+    expect(
+      comboPriceSettingsSchema.safeParse({
+        ...defaultComboPriceSettings,
+        gaming: { enabled: true, discountAmount: 250 },
+      }).success,
+    ).toBe(false);
   });
 });
 

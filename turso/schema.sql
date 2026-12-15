@@ -73,13 +73,14 @@ CREATE TABLE IF NOT EXISTS combo_package_settings (
     (package_key = 'gaming' AND discounted_price = 2000)
     OR (package_key = 'tech' AND discounted_price IN (3500, 3750))
     OR (package_key = 'all_in_one' AND discounted_price = 5800)
-  )
+  ),
+  discount_amount INTEGER NOT NULL DEFAULT 200 CHECK (discount_amount IN (200, 300, 400, 500, 600, 700))
 );
 
-INSERT OR IGNORE INTO combo_package_settings (package_key, is_enabled, discounted_price) VALUES
-  ('gaming', 1, 2000),
-  ('tech', 1, 3500),
-  ('all_in_one', 1, 5800);
+INSERT OR IGNORE INTO combo_package_settings (package_key, is_enabled, discounted_price, discount_amount) VALUES
+  ('gaming', 1, 2000, 200),
+  ('tech', 1, 3500, 500),
+  ('all_in_one', 1, 5800, 400);
 
 CREATE TABLE IF NOT EXISTS combo_registrations (
   id TEXT PRIMARY KEY,

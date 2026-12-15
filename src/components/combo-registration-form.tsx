@@ -31,7 +31,7 @@ type ComboSuccess = {
   discountedPrice: number;
   savings: number;
   fullName: string;
-  statusEmail: { emailSent: boolean; emailError?: string };
+  statusEmail: { emailSent: boolean };
 };
 
 function defaultValues(packageKey: ComboPackageKey): ComboRegistrationInput {
@@ -173,14 +173,6 @@ export function ComboRegistrationForm({
         <p className="mt-3 font-display text-xl font-black text-primary">
           {success.registrationCode}
         </p>
-        {!success.statusEmail.emailSent && success.statusEmail.emailError && (
-          <p
-            role="status"
-            className="mx-auto mt-4 max-w-lg border-l-4 border-destructive bg-destructive/10 p-3 text-left text-sm"
-          >
-            {success.statusEmail.emailError}
-          </p>
-        )}
         <Button
           type="button"
           variant="ink"

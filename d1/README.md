@@ -11,7 +11,7 @@ Local development continues to use Cloudflare D1 through Wrangler:
 
 The first successful site-content request inserts the current site defaults, including organizer details, photos, event rules, and eSewa QR URLs. Registration fees apply once per registered team or individual entry as specified for each event; E-Football is individual-only and its fee is per participant. Registrations store the submitted payment reference and screenshot.
 
-Combo package settings and registrations are stored separately from individual event registrations. The three packages are fixed in the application; organizers can enable or disable each package and choose NPR 3,500 or NPR 3,750 for Tech Combo in the admin dashboard. Combo prices, savings, included competitions, and payment proof are saved with each package registration. Event and payment-reference claims prevent duplicate charges across combo and individual registrations.
+Combo package settings and registrations are stored separately from individual event registrations. Organizers can enable or disable each package and choose a discount of NPR 200, 300, 400, 500, 600, or 700 for Gaming, Tech, and All-in-One Combos. Combo prices, savings, included competitions, and payment proof are saved with each package registration. Event and payment-reference claims prevent duplicate charges across combo and individual registrations.
 
 ## Cloudflare deployment
 

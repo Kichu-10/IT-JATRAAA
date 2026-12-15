@@ -263,6 +263,7 @@ describe("registration CSV export", () => {
       team_leader_name: null,
       team_leader_email: null,
       team_leader_phone: null,
+      team_logo_mime: null,
       team_members: [],
       experience: null,
       motivation: null,

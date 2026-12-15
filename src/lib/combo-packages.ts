@@ -4,52 +4,55 @@ import { eventKeys, type EventKey } from "@/lib/registration-schema";
 
 export const comboPackageKeys = ["gaming", "tech", "all_in_one"] as const;
 export type ComboPackageKey = (typeof comboPackageKeys)[number];
+export const comboDiscountAmounts = [200, 300, 400, 500, 600, 700] as const;
 
 export const comboPackageDefinitions = {
   gaming: {
     name: "Gaming Combo",
     events: ["freefire", "pubg", "efootball"],
     originalPrice: 2200,
-    discountedPrice: 2000,
   },
   tech: {
     name: "Tech Combo",
     events: ["robotics", "hackathon"],
     originalPrice: 4000,
-    discountedPrice: 3500,
   },
   all_in_one: {
     name: "All-in-One Combo",
     events: ["freefire", "pubg", "efootball", "robotics", "hackathon"],
     originalPrice: 6200,
-    discountedPrice: 5800,
   },
 } as const satisfies Record<
   ComboPackageKey,
-  { name: string; events: readonly EventKey[]; originalPrice: number; discountedPrice: number }
+  { name: string; events: readonly EventKey[]; originalPrice: number }
 >;
 
 export const comboPriceSettingsSchema = z.object({
-  gaming: z.object({ enabled: z.boolean() }),
+  gaming: z.object({
+    enabled: z.boolean(),
+    discountAmount: z.number().int().min(200).max(700).multipleOf(100),
+  }),
   tech: z.object({
     enabled: z.boolean(),
-    discountedPrice: z.union([z.literal(3500), z.literal(3750)]),
+    discountAmount: z.number().int().min(200).max(700).multipleOf(100),
   }),
-  all_in_one: z.object({ enabled: z.boolean() }),
+  all_in_one: z.object({
+    enabled: z.boolean(),
+    discountAmount: z.number().int().min(200).max(700).multipleOf(100),
+  }),
 });
 
 export type ComboPriceSettings = z.infer<typeof comboPriceSettingsSchema>;
 
 export const defaultComboPriceSettings: ComboPriceSettings = {
-  gaming: { enabled: true },
-  tech: { enabled: true, discountedPrice: 3500 },
-  all_in_one: { enabled: true },
+  gaming: { enabled: true, discountAmount: 200 },
+  tech: { enabled: true, discountAmount: 500 },
+  all_in_one: { enabled: true, discountAmount: 400 },
 };
 
 export function getComboPricing(packageKey: ComboPackageKey, settings: ComboPriceSettings) {
   const definition = comboPackageDefinitions[packageKey];
-  const discountedPrice =
-    packageKey === "tech" ? settings.tech.discountedPrice : definition.discountedPrice;
+  const discountedPrice = definition.originalPrice - settings[packageKey].discountAmount;
   return {
     ...definition,
     discountedPrice,

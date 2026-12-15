@@ -45,20 +45,15 @@ import {
 } from "@/lib/registration-schema";
 import { registrationsToCsv, downloadCsv } from "@/lib/csv";
 import { SiteContentEditor } from "@/components/admin/site-content-editor";
+import { RegistrationDeleteDialog } from "@/components/admin/registration-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { ComboPriceSettings } from "@/lib/combo-packages";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  comboDiscountAmounts,
+  comboPackageDefinitions,
+  type ComboPriceSettings,
+} from "@/lib/combo-packages";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   loader: async () => {
@@ -271,34 +266,32 @@ function AdminPage() {
     } finally {
       setBusy(false);
     }
+  }
 
-    async function confirmDelete() {
-      if (!deleteTarget) return;
-      setDeleteError("");
-      setBusy(true);
-      try {
-        if (deleteTarget.type === "combo") {
-          await removeComboRegistration({ data: { id: deleteTarget.id } });
-        } else {
-          await removeRegistration({ data: { id: deleteTarget.id } });
-        }
-        const registrationCode = deleteTarget.registrationCode;
-        setSelected(null);
-        setSelectedCombo(null);
-        setDeleteTarget(null);
-        toast.success(`Registration ${registrationCode} deleted.`);
-        try {
-          await router.invalidate();
-        } catch {
-          toast.warning("Registration was deleted, but the list could not refresh. Reload the page.");
-        }
-      } catch (error) {
-        setDeleteError(
-          error instanceof Error ? error.message : "Registration could not be deleted.",
-        );
-      } finally {
-        setBusy(false);
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleteError("");
+    setBusy(true);
+    try {
+      if (deleteTarget.type === "combo") {
+        await removeComboRegistration({ data: { id: deleteTarget.id } });
+      } else {
+        await removeRegistration({ data: { id: deleteTarget.id } });
       }
+      const registrationCode = deleteTarget.registrationCode;
+      setSelected(null);
+      setSelectedCombo(null);
+      setDeleteTarget(null);
+      toast.success(`Registration ${registrationCode} deleted.`);
+      try {
+        await router.invalidate();
+      } catch {
+        toast.warning("Registration was deleted, but the list could not refresh. Reload the page.");
+      }
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Registration could not be deleted.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -473,34 +466,38 @@ function AdminPage() {
                     />
                     Enable package
                   </label>
-                  {key === "tech" && (
-                    <label className="mt-4 block">
-                      <span className="field-label">Discounted price (NPR)</span>
-                      <select
-                        value={comboSettings.tech.discountedPrice}
-                        disabled={busy}
-                        onChange={(event) =>
-                          setComboSettingsDraft({
-                            ...(comboSettingsDraft ?? data!.comboSettings),
-                            tech: {
-                              ...comboSettings.tech,
-                              discountedPrice: Number(event.currentTarget.value) as 3500 | 3750,
-                            },
-                          })
-                        }
-                        className="h-11 w-full rounded-md border border-input bg-background px-3"
-                      >
-                        <option value={3500}>3,500 · Save 500</option>
-                        <option value={3750}>3,750 · Save 250</option>
-                      </select>
-                    </label>
-                  )}
+                  <label className="mt-4 block">
+                    <span className="field-label">Discount amount (NPR)</span>
+                    <select
+                      value={comboSettings[key].discountAmount}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setComboSettingsDraft({
+                          ...(comboSettingsDraft ?? data!.comboSettings),
+                          [key]: {
+                            ...comboSettings[key],
+                            discountAmount: Number(event.currentTarget.value),
+                          },
+                        } as ComboPriceSettings)
+                      }
+                      className="h-11 w-full rounded-md border border-input bg-background px-3"
+                    >
+                      {comboDiscountAmounts.map((discountAmount) => (
+                        <option key={discountAmount} value={discountAmount}>
+                          Save {discountAmount.toLocaleString("en-IN")} · Pay{" "}
+                          {(
+                            comboPackageDefinitions[key].originalPrice - discountAmount
+                          ).toLocaleString("en-IN")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
               ))}
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
-              Fixed package prices remain fixed. Tech Combo savings are recalculated from its
-              selected price.
+              Choose a discount from NPR 200 to NPR 700 for each combo. The final package price is
+              recalculated automatically.
             </p>
           </section>
         )}
@@ -1077,44 +1074,20 @@ function AdminPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      <AlertDialog
+      <RegistrationDeleteDialog
         open={Boolean(deleteTarget)}
+        fullName={deleteTarget?.fullName}
+        registrationCode={deleteTarget?.registrationCode}
+        busy={busy}
+        error={deleteError}
         onOpenChange={(open) => {
           if (!open && !busy) {
             setDeleteTarget(null);
             setDeleteError("");
           }
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this registration permanently?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget?.fullName} · {deleteTarget?.registrationCode}. This removes the
-              registration and releases its email/event and payment-reference claims. This cannot
-              be undone.
-            </AlertDialogDescription>
-            {deleteError && (
-              <p role="alert" className="text-sm text-destructive">
-                {deleteError}
-              </p>
-            )}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Keep registration</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busy}
-              className="bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"
-              onClick={(event) => {
-                event.preventDefault();
-                void confirmDelete();
-              }}
-            >
-              {busy ? "Deleting..." : "Delete permanently"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onConfirm={() => void confirmDelete()}
+      />
     </main>
   );
 }
