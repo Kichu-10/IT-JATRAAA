@@ -52,7 +52,7 @@ describe("site content storage", () => {
     ).toEqual([800, 800]);
   });
 
-  it("migrates previously saved four-day dates and esports fees", async () => {
+  it("preserves saved event dates and fees instead of rewriting published content", async () => {
     const database = new MemorySiteContentDatabase();
     const legacyContent = structuredClone(defaultSiteContent);
     legacyContent.brand.tagline = "5 arenas. 4 days. 1 epic showdown.";
@@ -79,17 +79,22 @@ describe("site content storage", () => {
       updated_at: "2026-12-10T00:00:00.000Z",
     };
 
-    const migrated = await readSiteContent(database);
-    expect(migrated.content.brand.dateEnglish).toBe("Poush 09–10");
-    expect(migrated.content.brand.dateNepali).toBe("पौष ०९–१०");
-    expect(migrated.content.schedule.map(({ day }) => day)).toEqual(["POUSH 09", "POUSH 10"]);
+    const loaded = await readSiteContent(database);
+    expect(loaded.content.brand.dateEnglish).toBe("Poush 09–12");
+    expect(loaded.content.brand.dateNepali).toBe("पौष ०९–१२");
+    expect(loaded.content.schedule.map(({ day }) => day)).toEqual([
+      "POUSH 09",
+      "POUSH 10",
+      "POUSH 11",
+      "POUSH 12",
+    ]);
     expect(
-      migrated.content.events
+      loaded.content.events
         .filter((event) => event.key === "freefire" || event.key === "pubg")
         .map(({ fee }) => fee),
-    ).toEqual([800, 800]);
-    expect(JSON.parse(database.row!.content_json).brand.dateEnglish).toBe("Poush 09–10");
-    expect(database.row!.updated_at).toBe(migrated.updatedAt);
+    ).toEqual([1000, 1000]);
+    expect(JSON.parse(database.row!.content_json).brand.dateEnglish).toBe("Poush 09–12");
+    expect(loaded.updatedAt).toBe("2026-12-10T00:00:00.000Z");
   });
 
   it("initializes defaults once and persists validated edits", async () => {
@@ -107,39 +112,27 @@ describe("site content storage", () => {
     expect(reloaded.content.brand.title).toBe("Orbit Jatra");
   });
 
-  it("adds required ID-card and individual E-Football information to previously saved content", async () => {
+  it("preserves published edits across event settings, rules, and organizer details", async () => {
     const database = new MemorySiteContentDatabase();
-    const legacyContent = structuredClone(defaultSiteContent);
-    legacyContent.protocol = legacyContent.protocol.filter(
-      (rule) => !/Identity Card|registration verification/i.test(rule),
-    );
-    legacyContent.protocol = legacyContent.protocol.map((rule) =>
-      rule.startsWith("Only registered participants may compete;")
-        ? "Only registered participants may compete; ask organizers before making any roster changes."
-        : rule,
-    );
-    const efootball = legacyContent.events.find((event) => event.key === "efootball")!;
-    efootball.description = "Face an opponent in a head-to-head eFootball match.";
-    efootball.highlights = efootball.highlights.filter(
-      (highlight) => highlight !== "Individual registration only",
-    );
-    database.row = {
-      content_json: JSON.stringify(legacyContent),
-      updated_at: "2026-12-10T00:00:00.000Z",
-    };
+    const changed = structuredClone(defaultSiteContent);
+    changed.brand.tagline = "A custom event tagline";
+    changed.brand.dateEnglish = "Poush 09–12";
+    const freeFire = changed.events.find((event) => event.key === "freefire")!;
+    freeFire.title = "My Free Fire event";
+    freeFire.description = "A custom description that omits the standard mode wording.";
+    freeFire.fee = 1275;
+    freeFire.options![0]!.fee = 875;
+    freeFire.options![0]!.label = "Custom BR label";
+    changed.rules.freefire = [{ title: "Custom rules", rules: ["A custom published rule."] }];
+    changed.organizers.eventCoordinators[3] = { name: "Custom coordinator", photoUrl: "" };
+
+    await writeSiteContent(database, changed);
 
     const loaded = await readSiteContent(database);
-    expect(loaded.content.protocol.join(" ")).toContain(
-      "valid College/School Identity Card (ID Card)",
-    );
-    expect(loaded.content.protocol.join(" ")).toContain("denied entry or participation");
-    expect(loaded.content.protocol.join(" ")).not.toContain("roster changes");
-    const loadedEfootball = loaded.content.events.find((event) => event.key === "efootball");
-    expect(loadedEfootball?.description).toContain("Individual participation only.");
-    expect(loadedEfootball?.highlights).toContain("Individual registration only");
+    expect(loaded.content).toEqual(changed);
   });
 
-  it("migrates official RoboBattle and Free Fire BR rules into previously saved content", async () => {
+  it("preserves saved event rules while normalizing unsupported legacy categories", async () => {
     const database = new MemorySiteContentDatabase();
     const legacyContent = structuredClone(defaultSiteContent);
     legacyContent.rules.freefire = legacyContent.rules.freefire?.filter(
@@ -179,15 +172,12 @@ describe("site content storage", () => {
     };
 
     const loaded = await readSiteContent(database);
-    const freeFireRules = loaded.content.rules.freefire?.flatMap((section) => section.rules) ?? [];
     const roboticsRules = loaded.content.rules.robotics?.flatMap((section) => section.rules) ?? [];
     const savedContent = JSON.parse(database.row!.content_json) as typeof loaded.content;
 
-    expect(freeFireRules.join(" ")).toContain("team logo");
-    expect(freeFireRules.join(" ")).toContain("Binaya Khatiwoda");
-    expect(roboticsRules.join(" ")).toContain("6.1 kg");
-    expect(roboticsRules.join(" ")).toContain("emergency power-disconnection");
-    expect(loaded.content.rules.robotics).toHaveLength(16);
+    expect(loaded.content.rules.freefire).toEqual(legacyContent.rules.freefire);
+    expect(loaded.content.rules.robotics).toEqual(legacyContent.rules.robotics);
+    expect(roboticsRules.join(" ")).toContain("Remove this legacy rule.");
     expect(savedContent.rules.robotics).toEqual(loaded.content.rules.robotics);
     expect(loaded.content.events.find((event) => event.key === "robotics")?.options).toEqual([
       {
@@ -196,14 +186,16 @@ describe("site content storage", () => {
         description: "Build a safety-checked bot for a judged arena match.",
       },
     ]);
-    expect(loaded.content.rules.robotics?.some((section) => section.title.startsWith("Robo Race ·"))).toBe(false);
+    expect(
+      loaded.content.rules.robotics?.some((section) => section.title.startsWith("Robo Race ·")),
+    ).toBe(true);
     expect(database.row!.updated_at).toBe(loaded.updatedAt);
     expect(loaded.updatedAt).not.toBe("2026-12-10T00:00:00.000Z");
     const reloaded = await readSiteContent(database);
     expect(reloaded.updatedAt).toBe(loaded.updatedAt);
   });
 
-  it("restores both Free Fire categories and appends the new coordinators to saved content", async () => {
+  it("restores missing required Free Fire categories without replacing their saved fees", async () => {
     const database = new MemorySiteContentDatabase();
     const legacyContent = structuredClone(defaultSiteContent);
     const freeFire = legacyContent.events.find((event) => event.key === "freefire")!;
@@ -221,19 +213,14 @@ describe("site content storage", () => {
     const loaded = await readSiteContent(database);
     const migratedFreeFire = loaded.content.events.find((event) => event.key === "freefire")!;
     expect(migratedFreeFire.options?.map(({ value, fee }) => [value, fee])).toEqual([
-      ["freefire_br", 800],
+      ["freefire_br", 999],
       ["freefire_cs", 500],
     ]);
-    expect(loaded.content.organizers.eventCoordinators.slice(-3)).toEqual([
-      { name: "Binaya Khatiwoda", photoUrl: "/organizers/event-coordinator-binaya.jpg" },
-      { name: "Sambidhan Rijal", photoUrl: "/organizers/event-coordinator-sambidhan.jpg" },
-      { name: "Sajan Sapkota", photoUrl: "/organizers/event-coordinator-sajan-sapkota.jpg" },
-    ]);
     const reloaded = await readSiteContent(database);
-    expect(reloaded.content.organizers.eventCoordinators).toHaveLength(6);
+    expect(reloaded.content.organizers.eventCoordinators).toHaveLength(3);
   });
 
-  it("adds the supplied photos to existing coordinator profiles without duplicating them", async () => {
+  it("preserves saved coordinator names and photos", async () => {
     const database = new MemorySiteContentDatabase();
     const legacyContent = structuredClone(defaultSiteContent);
     legacyContent.organizers.eventCoordinators = [
@@ -248,20 +235,9 @@ describe("site content storage", () => {
     };
 
     const loaded = await readSiteContent(database);
-    expect(loaded.content.organizers.eventCoordinators).toEqual([
-      {
-        name: "Sambidhan Rijal",
-        photoUrl: "/organizers/event-coordinator-sambidhan.jpg",
-      },
-      {
-        name: "Binaya Khatiwoda",
-        photoUrl: "/organizers/event-coordinator-binaya.jpg",
-      },
-      {
-        name: "Sajan Sapkota",
-        photoUrl: "/organizers/event-coordinator-sajan-sapkota.jpg",
-      },
-    ]);
+    expect(loaded.content.organizers.eventCoordinators).toEqual(
+      legacyContent.organizers.eventCoordinators,
+    );
   });
 
   it("rejects unsafe image URLs and incomplete event sets", () => {
