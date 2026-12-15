@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS registrations (
   payment_proof_mime TEXT NOT NULL CHECK (payment_proof_mime IN ('image/jpeg', 'image/png', 'image/webp')),
   payment_status TEXT NOT NULL DEFAULT 'submitted' CHECK (payment_status IN ('submitted', 'verified', 'rejected')),
   payment_verified_at TEXT,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'waitlisted', 'rejected')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'waitlisted', 'rejected')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   CHECK (

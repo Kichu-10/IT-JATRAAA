@@ -23,6 +23,25 @@ export function attachRequestEnvironment(request: Request, environment: unknown)
   getRequestEnvironments().set(request, environment);
 }
 
+export async function getAppEnvironmentValue(name: string) {
+  const request = getRequest();
+  const workerGlobals = globalThis as WorkerGlobals;
+  let environment = getRequestEnvironments().get(request) ?? workerGlobals.__env__;
+  if (!environment && isRecord(request)) {
+    const runtime = request["runtime"];
+    if (isRecord(runtime)) {
+      const cloudflare = runtime["cloudflare"];
+      if (isRecord(cloudflare)) environment = cloudflare["env"];
+    }
+  }
+  if (!environment && import.meta.env.DEV) {
+    environment = await getLocalDevelopmentEnvironment();
+  }
+  if (!isRecord(environment)) return undefined;
+  const value = environment[name];
+  return typeof value === "string" ? value : undefined;
+}
+
 async function getLocalDevelopmentEnvironment() {
   const workerGlobals = globalThis as WorkerGlobals;
   if (!workerGlobals.__itJatraaLocalD1Proxy) {

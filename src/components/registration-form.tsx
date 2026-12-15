@@ -40,6 +40,7 @@ type Success = {
   eventOption: string | null;
   fullName: string;
   registrationFee: number;
+  statusEmail: { emailSent: boolean; emailError?: string };
 };
 
 const participantFields = ["fullName", "email", "phone", "school", "grade", "address"] as const;
@@ -202,7 +203,7 @@ export function RegistrationForm({
         className="paper-panel mt-12 p-8 text-center md:p-14"
       >
         <CheckCircle2 className="mx-auto size-16 text-primary" />
-        <p className="eyebrow mt-6">Registration confirmed</p>
+        <p className="eyebrow mt-6">Registration submitted · Pending approval</p>
         <h2 className="mt-3 font-display text-5xl font-black uppercase italic md:text-7xl">
           You're in, {success.fullName.split(" ")[0]}!
         </h2>
@@ -225,9 +226,22 @@ export function RegistrationForm({
           </p>
         </div>
         <p className="mt-6 text-sm opacity-70">
-          Keep this ID for reference. The organizers will contact participants with confirmed event
-          details.
+          Keep this ID for reference. Use your email on this page to check whether your registration
+          is approved, pending, waitlisted, or rejected.
         </p>
+        {!success.statusEmail.emailSent && success.statusEmail.emailError && (
+          <p
+            role="status"
+            className="mx-auto mt-4 max-w-lg border-l-4 border-destructive bg-destructive/10 p-3 text-left text-sm"
+          >
+            {success.statusEmail.emailError}
+          </p>
+        )}
+        {success.statusEmail.emailSent && (
+          <p className="mt-4 text-sm">
+            A pending-status email was sent to your registration email.
+          </p>
+        )}
         <Button type="button" variant="ink" size="lg" className="mt-7" onClick={startAnother}>
           <RotateCcw /> Register another participant
         </Button>
@@ -348,12 +362,17 @@ export function RegistrationForm({
                       {...register("school")}
                     />
                   </Field>
-                  <Field label="Grade / Level" error={formState.errors.grade?.message}>
-                    <Input
-                      className="h-12"
-                      placeholder="e.g. Grade 10, Bachelor's"
+                  <Field label="Grade" error={formState.errors.grade?.message}>
+                    <select
+                      className="h-12 w-full rounded-md border border-input bg-background px-3"
                       {...register("grade")}
-                    />
+                    >
+                      <option value="">Select Grade 9 to Grade 12</option>
+                      <option value="Grade 9">Grade 9</option>
+                      <option value="Grade 10">Grade 10</option>
+                      <option value="Grade 11">Grade 11</option>
+                      <option value="Grade 12">Grade 12</option>
+                    </select>
                   </Field>
                   <Field label="Address" error={formState.errors.address?.message}>
                     <Input

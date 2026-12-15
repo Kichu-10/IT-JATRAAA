@@ -68,7 +68,7 @@ CREATE TABLE public.registrations (
   team_members jsonb NOT NULL DEFAULT '[]'::jsonb,
   experience text,
   motivation text,
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'waitlisted', 'rejected')),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'waitlisted', 'rejected')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (

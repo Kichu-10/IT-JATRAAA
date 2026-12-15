@@ -60,8 +60,12 @@ export const updateRegistrationStatus = createServerFn({ method: "POST" })
   .validator((input: unknown) => updateStoredRegistrationStatusSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as AuthContext);
-    await updateStoredRegistrationStatus(await requireAppDatabase(), data.id, data.status);
-    return { success: true };
+    const notification = await updateStoredRegistrationStatus(
+      await requireAppDatabase(),
+      data.id,
+      data.status,
+    );
+    return { success: true, ...notification };
   });
 
 export const updateRegistrationPaymentStatus = createServerFn({ method: "POST" })

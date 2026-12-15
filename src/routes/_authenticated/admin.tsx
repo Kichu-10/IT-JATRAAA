@@ -100,8 +100,12 @@ function AdminPage() {
   async function changeStatus(id: string, status: RegistrationStatus) {
     setBusy(true);
     try {
-      await updateStatus({ data: { id, status } });
-      toast.success("Registration status updated.");
+      const result = await updateStatus({ data: { id, status } });
+      if (result.emailSent) {
+        toast.success("Registration status updated and email sent.");
+      } else {
+        toast.warning(result.emailError);
+      }
       await router.invalidate();
       setSelected(null);
     } catch (error) {
@@ -571,7 +575,7 @@ function StatusBadge({ status }: { status: RegistrationStatus }) {
     <span
       className={cn(
         "inline-flex px-2.5 py-1 font-display text-xs font-bold uppercase tracking-wider",
-        status === "confirmed"
+        status === "approved"
           ? "bg-primary text-primary-foreground"
           : status === "rejected"
             ? "bg-destructive text-destructive-foreground"

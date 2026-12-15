@@ -50,6 +50,7 @@ export const events = [
       "Open-topic project",
       "Up to 50% AI-assisted work",
       "Pitch and present during the competition",
+      "Prize: 1st Rs. 10,000 · 2nd Rs. 6,000 · 3rd Rs. 3,000",
     ],
   },
   {
@@ -65,6 +66,7 @@ export const events = [
       "CS — Clash Squad competition",
       "Four required players and one optional fifth player",
       "Final match details announced by organizers",
+      "Prize: 1st Rs. 8,000 · 2nd Rs. 6,000 · 3rd Rs. 1,000 · MVP Rs. 1,000",
     ],
     options: [
       {
@@ -93,6 +95,7 @@ export const events = [
       "Six matches in selection",
       "Six matches in the final",
       "Same six-match map order in both stages",
+      "Prize: 1st Rs. 8,000 · 2nd Rs. 6,000 · 3rd Rs. 1,000 · MVP Rs. 1,000",
     ],
     matchMaps: ["RONDO", "ERANGEL", "ERANGEL", "ERANGEL", "MIRAMAR", "MIRAMAR"],
   },
@@ -109,6 +112,7 @@ export const events = [
       "Head-to-head competition",
       "Skill, tactics, and composure",
       "Match format announced by organizers",
+      "Prize: 1st Rs. 2,500",
     ],
   },
   {
@@ -123,6 +127,7 @@ export const events = [
       "Robo Battle arena competition",
       "Apply practical engineering skills",
       "Compete in a live robotics showdown",
+      "Prize: 1st Rs. 10,000 · 2nd Rs. 6,000 · 3rd Rs. 3,000",
     ],
     options: [
       {

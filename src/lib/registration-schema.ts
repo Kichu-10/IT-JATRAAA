@@ -23,7 +23,7 @@ export const registrationSchema = z
     email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(255),
     phone: phoneSchema,
     school: z.string().trim().min(2, "Enter your school or college.").max(150),
-    grade: z.string().trim().min(1, "Enter your grade or level.").max(80),
+    grade: z.enum(["Grade 9", "Grade 10", "Grade 11", "Grade 12"], "Select Grade 9 to Grade 12."),
     address: z.string().trim().min(3, "Enter your address.").max(250),
     event: z.enum(eventKeys, "Select an event."),
     eventOption: z.enum(eventOptionKeys).nullish(),
@@ -201,7 +201,7 @@ export function splitTeamMemberNames(value: string) {
     .slice(0, 9);
 }
 
-export const registrationStatuses = ["pending", "confirmed", "waitlisted", "rejected"] as const;
+export const registrationStatuses = ["pending", "approved", "waitlisted", "rejected"] as const;
 export type RegistrationStatus = (typeof registrationStatuses)[number];
 export const paymentStatuses = ["submitted", "verified", "rejected"] as const;
 export type PaymentStatus = (typeof paymentStatuses)[number];

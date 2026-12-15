@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAppDatabase } from "@/lib/cloudflare-env";
+import { getAppEnvironmentValue, requireAppDatabase } from "@/lib/cloudflare-env";
 import type { D1Database } from "@/lib/d1-database";
 import {
   eventKeys,
@@ -211,12 +211,23 @@ export const submitRegistration = createServerFn({ method: "POST" })
       throw new Error("Your registration could not be saved. Please try again.");
     }
 
+    const statusEmail = await sendRegistrationStatusEmail(
+      {
+        full_name: registration.full_name,
+        email: data.email,
+        registration_code: registration.registration_code,
+        event: data.event,
+      },
+      "pending",
+    );
+
     return {
       registrationCode: registration.registration_code,
       event: registration.event as EventKey,
       eventOption: data.eventOption ?? null,
       fullName: registration.full_name,
       registrationFee,
+      statusEmail,
     };
   });
 
@@ -307,17 +318,26 @@ export async function updateStoredRegistrationStatus(
   status: RegistrationStatus,
 ) {
   const registration = await database
-    .prepare("SELECT payment_status FROM registrations WHERE id = ? LIMIT 1")
+    .prepare(
+      "SELECT payment_status, full_name, email, registration_code, event FROM registrations WHERE id = ? LIMIT 1",
+    )
     .bind(id)
-    .first<{ payment_status: PaymentStatus }>();
+    .first<{
+      payment_status: PaymentStatus;
+      full_name: string;
+      email: string;
+      registration_code: string;
+      event: EventKey;
+    }>();
   if (!registration) throw new Error("The registration could not be found.");
-  if (status === "confirmed" && registration.payment_status !== "verified") {
-    throw new Error("Verify the eSewa payment before confirming this registration.");
+  if (status === "approved" && registration.payment_status !== "verified") {
+    throw new Error("Verify the eSewa payment before approving this registration.");
   }
   await database
     .prepare("UPDATE registrations SET status = ?, updated_at = ? WHERE id = ?")
     .bind(status, new Date().toISOString(), id)
     .run();
+  return sendRegistrationStatusEmail(registration, status);
 }
 
 export async function updateStoredPaymentStatus(
@@ -338,3 +358,105 @@ export async function updateStoredPaymentStatus(
     .bind(status, status === "verified" ? now : null, now, id)
     .run();
 }
+
+async function getStatusMailEnvironment() {
+  const processLike = Reflect.get(globalThis, "process");
+  const processEnv =
+    processLike && typeof processLike === "object"
+      ? (processLike as { env?: Record<string, string | undefined> }).env
+      : undefined;
+  return {
+    apiKey: (await getAppEnvironmentValue("RESEND_API_KEY")) ?? processEnv?.RESEND_API_KEY,
+    from:
+      (await getAppEnvironmentValue("REGISTRATION_FROM_EMAIL")) ??
+      processEnv?.REGISTRATION_FROM_EMAIL,
+  };
+}
+
+async function sendRegistrationStatusEmail(
+  registration: {
+    full_name: string;
+    email: string;
+    registration_code: string;
+    event: EventKey;
+  },
+  status: RegistrationStatus,
+) {
+  const { apiKey, from } = await getStatusMailEnvironment();
+  if (!apiKey || !from) {
+    return {
+      emailSent: false,
+      emailError:
+        "Status saved, but email is not configured. Set RESEND_API_KEY and REGISTRATION_FROM_EMAIL.",
+    };
+  }
+
+  const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+  const escapeHtml = (value: string) =>
+    value.replace(/[&<>"']/g, (character) => {
+      const entities: Record<string, string> = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      };
+      return entities[character]!;
+    });
+  let response: Response;
+  try {
+    response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [registration.email],
+        subject: `IT JATRAA registration ${statusLabel}: ${registration.registration_code}`,
+        html: `<p>Hello ${escapeHtml(registration.full_name)},</p><p>Your <strong>${escapeHtml(registration.event)}</strong> registration (${escapeHtml(registration.registration_code)}) is now <strong>${escapeHtml(statusLabel)}</strong>.</p><p>IT Jatraa Organizing Team</p>`,
+      }),
+    });
+  } catch (error) {
+    return {
+      emailSent: false,
+      emailError: `Status saved, but the status email could not be sent: ${error instanceof Error ? error.message : "network error"}`,
+    };
+  }
+  if (!response.ok) {
+    const details = (await response.text()).slice(0, 300);
+    return {
+      emailSent: false,
+      emailError: `Status saved, but Resend rejected the email (${response.status}): ${details}`,
+    };
+  }
+  return { emailSent: true };
+}
+
+export const lookupRegistrationsSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+});
+
+export const lookupRegistrations = createServerFn({ method: "POST" })
+  .validator((input: unknown) => lookupRegistrationsSchema.parse(input))
+  .handler(async ({ data }) => {
+    const database = await requireAppDatabase();
+    const { results } = await database
+      .prepare(
+        `SELECT registration_code, event, event_option, registration_fee, status, created_at
+         FROM registrations
+         WHERE lower(email) = lower(?)
+         ORDER BY created_at DESC`,
+      )
+      .bind(data.email)
+      .all<{
+        registration_code: string;
+        event: EventKey;
+        event_option: string | null;
+        registration_fee: number;
+        status: RegistrationStatus;
+        created_at: string;
+      }>();
+    return results;
+  });
