@@ -817,6 +817,22 @@ export async function updateStoredPaymentStatus(
     .run();
 }
 
+export async function deleteStoredRegistration(database: D1Database, id: string) {
+  const deleted = await database
+    .prepare("DELETE FROM registrations WHERE id = ? RETURNING id")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!deleted) throw new Error("The registration could not be found or was already removed.");
+}
+
+export async function deleteStoredComboRegistration(database: D1Database, id: string) {
+  const deleted = await database
+    .prepare("DELETE FROM combo_registrations WHERE id = ? RETURNING id")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!deleted) throw new Error("The combo registration could not be found or was already removed.");
+}
+
 async function getStatusMailEnvironment() {
   const processLike = Reflect.get(globalThis, "process");
   const processEnv =

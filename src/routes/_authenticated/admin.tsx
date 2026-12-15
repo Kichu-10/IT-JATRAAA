@@ -11,6 +11,7 @@ import {
   LogOut,
   Search,
   Settings2,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -19,6 +20,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   filterRegistrations,
+  deleteComboRegistration,
+  deleteRegistration,
   getComboRegistrationPaymentProof,
   getComboRegistrationTeamLogo,
   getAdminDashboard,
@@ -46,6 +49,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { ComboPriceSettings } from "@/lib/combo-packages";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   loader: async () => {
@@ -81,6 +93,12 @@ function AdminPage() {
   const [date, setDate] = useState("");
   const [selected, setSelected] = useState<AdminRegistration | null>(null);
   const [selectedCombo, setSelectedCombo] = useState<AdminComboRegistration | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    registrationCode: string;
+    fullName: string;
+    type: "registration" | "combo";
+  } | null>(null);
   const [comboSettingsDraft, setComboSettingsDraft] = useState<ComboPriceSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [paymentProof, setPaymentProof] = useState("");
@@ -100,6 +118,8 @@ function AdminPage() {
   const updateComboStatus = useServerFn(updateComboRegistrationStatus);
   const loadComboPaymentProof = useServerFn(getComboRegistrationPaymentProof);
   const loadComboTeamLogo = useServerFn(getComboRegistrationTeamLogo);
+  const removeRegistration = useServerFn(deleteRegistration);
+  const removeComboRegistration = useServerFn(deleteComboRegistration);
 
   const filtered = useMemo(
     () => filterRegistrations(data?.registrations ?? [], { search, event, date }),
@@ -248,6 +268,27 @@ function AdminPage() {
       toast.error(error instanceof Error ? error.message : "Combo status update failed.");
     } finally {
       setBusy(false);
+    }
+
+    async function confirmDelete() {
+      if (!deleteTarget) return;
+      setBusy(true);
+      try {
+        if (deleteTarget.type === "combo") {
+          await removeComboRegistration({ data: { id: deleteTarget.id } });
+        } else {
+          await removeRegistration({ data: { id: deleteTarget.id } });
+        }
+        toast.success(`Registration ${deleteTarget.registrationCode} deleted.`);
+        await router.invalidate();
+        setSelected(null);
+        setSelectedCombo(null);
+        setDeleteTarget(null);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Registration could not be deleted.");
+      } finally {
+        setBusy(false);
+      }
     }
   }
 
@@ -809,6 +850,24 @@ function AdminPage() {
                   </div>
                 )}
               </div>
+              <div className="mt-8 flex justify-end border-t pt-6">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() =>
+                    setDeleteTarget({
+                      id: selectedCombo.id,
+                      registrationCode: selectedCombo.registration_code,
+                      fullName: selectedCombo.full_name,
+                      type: "combo",
+                    })
+                  }
+                >
+                  <Trash2 className="mr-2 size-4" />
+                  Delete combo registration
+                </Button>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -986,10 +1045,56 @@ function AdminPage() {
                   ))}
                 </select>
               </label>
+              <div className="mt-6 flex justify-end">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() =>
+                    setDeleteTarget({
+                      id: selected.id,
+                      registrationCode: selected.registration_code,
+                      fullName: selected.full_name,
+                      type: "registration",
+                    })
+                  }
+                >
+                  <Trash2 className="mr-2 size-4" />
+                  Delete registration
+                </Button>
+              </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this registration permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.fullName} · {deleteTarget?.registrationCode}. This removes the
+              registration and releases its email/event and payment-reference claims. This cannot
+              be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Keep registration</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void confirmDelete()}
+            >
+              {busy ? "Deleting..." : "Delete permanently"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

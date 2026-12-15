@@ -6,6 +6,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   adminFiltersSchema,
+  deleteStoredComboRegistration,
+  deleteStoredRegistration,
   getStoredComboPaymentProof,
   getStoredComboTeamLogo,
   getStoredPaymentProof,
@@ -108,6 +110,24 @@ export const updateRegistrationStatus = createServerFn({ method: "POST" })
       data.status,
     );
     return { success: true, ...notification };
+  });
+
+export const deleteRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    await deleteStoredRegistration(await requireAppDatabase(), data.id);
+    return { success: true };
+  });
+
+export const deleteComboRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as AuthContext);
+    await deleteStoredComboRegistration(await requireAppDatabase(), data.id);
+    return { success: true };
   });
 
 export const updateComboRegistrationStatus = createServerFn({ method: "POST" })
